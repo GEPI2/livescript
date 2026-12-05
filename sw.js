@@ -1,12 +1,12 @@
 // 오프라인에서도 열리게 하는 서비스 워커. 범위는 이 폴더(./)뿐이다.
 // gepi2.github.io는 같은 계정의 다른 Pages 사이트와 캐시 저장소를 같이 쓴다. 그래서 'livescript-'로 시작하는 캐시만 만들고 지우고,
 // transformers-cache(받아 둔 판정 모델)와 다른 사이트의 캐시는 건드리지 않는다.
-const Q = '?v=30';  // 배포 때 ?v=를 올리는 sed가 이것도 같이 바꾼다
+const Q = '?v=31';  // 배포 때 ?v=를 올리는 sed가 이것도 같이 바꾼다
 const CACHE = 'livescript-v' + Q.slice(3);
 const FONTS = 'livescript-fonts-1';  // fonts/ 글꼴 조각. 글꼴을 바꾸면 올린다
 const VENDOR = 'livescript-vendor-1';  // vendor/ 파일을 바꾸면 올린다 (VERSIONS.txt). 배포마다 wasm 27MB를 다시 받지 않게 따로 둔다
 const SHELL = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
-  ...['match.js', 'app.js', 'qa.js', 'claude.js', 'lib.js', 'shrink.js', 'jev.js', 'adlib.js', 'check.js', 'slides.js', 'compare.js', 'jev-worker.js', 'sample.livescript.json'].map(f => f + Q)];
+  ...['match.js', 'app.js', 'qa.js', 'claude.js', 'lib.js', 'shrink.js', 'jev.js', 'adlib.js', 'check.js', 'slides.js', 'slidedraw.js', 'compare.js', 'jev-worker.js', 'sample.livescript.json'].map(f => f + Q)];
 
 // skipWaiting은 쓰지 않는다. 발표 중인 탭이 있는데 새 워커가 바로 켜지면 옛 캐시를 지워서, 오프라인일 때 그 탭이 나중에 부르는 옛 ?v 파일(JEV 워커, 예시 대본)을 못 찾는다.
 // 새 워커는 이 앱 탭이 모두 닫힌 뒤에 켜진다. clients.claim은 그때(또는 처음 설치 때)만 돌아서 발표 중인 탭이 쓰던 캐시를 바꾸지 않는다.

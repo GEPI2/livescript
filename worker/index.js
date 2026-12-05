@@ -6,6 +6,8 @@ const ORIGINS = ['https://gepi2.github.io', 'http://localhost:8765', 'http://127
 const MODELS = ['claude-opus-5-5', 'claude-haiku-5-5'];
 const MAX_TOKENS = 64000;  // 앱이 보내는 값
 const MAX_CHARS = 300000;  // 대본·슬라이드·참고 자료를 다 넣어도 이보다 짧다
+// 도구는 질문 만들기 전 웹 조사의 웹 검색 하나만, 한 번에 5번까지(검색 1번 약 $0.01). 받은 것을 넘기지 않고 여기서 새로 만든다
+const SEARCH = 'web_search_20260209', MAX_SEARCH = 5;
 
 const fail = (status, type, message, headers) => Response.json({ type: 'error', error: { type, message } }, { status, headers });
 
@@ -23,14 +25,15 @@ export default {
     if (raw.length > MAX_CHARS) return fail(413, 'request_too_large', 'request too large', h);
     let b = null;
     try { b = JSON.parse(raw); } catch {}
-    const { model, max_tokens, system, messages, output_config, fallbacks } = b || {}, m = messages?.[0];
+    const { model, max_tokens, system, messages, output_config, fallbacks, tools } = b || {}, m = messages?.[0], t = tools?.[0];
     if (!MODELS.includes(model) || !(Number.isInteger(max_tokens) && max_tokens > 0 && max_tokens <= MAX_TOKENS) || typeof system !== 'string'
       || messages?.length !== 1 || m?.role !== 'user' || typeof m.content !== 'string'
-      || (output_config != null && typeof output_config !== 'object')) return fail(400, 'invalid_request_error', 'unsupported request', h);
+      || (output_config != null && typeof output_config !== 'object')
+      || (tools != null && !(tools.length === 1 && t?.type === SEARCH && t.name === 'web_search' && Number.isInteger(t.max_uses) && t.max_uses > 0 && t.max_uses <= MAX_SEARCH))) return fail(400, 'invalid_request_error', 'unsupported request', h);
 
     // 브라우저 헤더(Origin 등)는 넘기지 않고 새로 만든다. 서버에서 부르니 direct-browser-access 헤더도 없다
     const headers = { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' };
-    const body = { model, max_tokens, stream: true, system, messages: [{ role: 'user', content: m.content }], ...(output_config && { output_config }) };
+    const body = { model, max_tokens, stream: true, system, messages: [{ role: 'user', content: m.content }], ...(output_config && { output_config }), ...(tools && { tools: [{ type: SEARCH, name: 'web_search', max_uses: t.max_uses }] }) };
     // 안전 분류기가 잘못 거절하면 Anthropic이 다른 모델로 다시 돌린다 (앱이 fallbacks를 보낼 때만)
     if (fallbacks === 'default') { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
     let up;

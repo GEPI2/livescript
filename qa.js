@@ -105,6 +105,19 @@ const str = (v, max) => typeof v === 'string' ? v.normalize('NFC').replace(/\s+/
 const lines = (v, max, n) => [...new Set((Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : [])
   .map(x => str(x, max)).filter(Boolean))].slice(0, n);
 
+// 답 슬라이드(근거가 있는 답만): kind 모양, head 결론 한 줄, items 칸(모양마다 개수), ev 출처(웹 자료면 주소와 원문 구절).
+// 모양에 맞는 칸이 없으면 슬라이드 없이 둔다(글 카드). 주소는 http(s)만 남긴다(카드에 링크로 건다)
+export const CARD_KINDS = { stat: 3, compare: 2, flow: 4, quote: 1 };
+function cleanCard(c) {
+  const n = c && CARD_KINDS[c.kind];
+  if (!n) return null;
+  const items = (Array.isArray(c.items) ? c.items : []).map(x => ({ k: str(x?.k, 40), v: str(x?.v, 160) })).filter(x => x.k && x.v).slice(0, n);
+  if (items.length < (c.kind === 'compare' ? 2 : c.kind === 'flow' ? 2 : 1)) return null;
+  const ev = (Array.isArray(c.ev) ? c.ev : []).map(e => ({ t: str(e?.t, 120), u: /^https?:\/\//i.test(e?.u) ? str(e.u, 500) : '', x: str(e?.x, 300), a: str(e?.a, 40) }))
+    .filter(e => e.t || e.u).slice(0, 4);
+  return { kind: c.kind, head: str(c.head, 60), items, ...(ev.length && { ev }) };
+}
+
 export function cleanPack(obj) {
   const items = Array.isArray(obj) ? obj : Array.isArray(obj?.questions) ? obj.questions : null;
   if (!items) throw new Error('받은 글에서 질문을 찾지 못했어요. 답이 처음부터 끝까지 다 들어갔는지 확인해 주세요.');
@@ -128,6 +141,7 @@ export function cleanPack(obj) {
       ...(CATS.includes(it.cat) && { cat: it.cat }),
       ...(Number.isInteger(it.slide) && it.slide > 0 && it.slide <= LIMIT.slide && { slide: it.slide }),
       ...(it.mine === true && { mine: true }),
+      ...((c => c && { card: c })(cleanCard(it.card))),
     });
   }
   if (!out.length) throw new Error('쓸 수 있는 질문이 하나도 없어요.');
@@ -265,6 +279,13 @@ if (import.meta.main ?? (typeof process === 'object' && process.argv[1]?.endsWit
   assert.equal(c.questions[3].alts.length, LIMIT.alts);
   assert.equal(c.questions[3].answer.length, LIMIT.answer);
   assert.equal(cleanPack(Array(100).fill({ q: '질문' })).questions.length, LIMIT.questions, '질문 수 상한');
+  // 답 슬라이드: 모양마다 칸 수, 모르는 모양·빈 칸이면 없음, 주소는 http(s)만
+  const cd = c => cleanPack([{ q: '질문', card: c }]).questions[0].card;
+  assert.deepEqual(cd({ kind: 'stat', head: '빨라요', items: [{ k: '판정', v: '29ms' }, { k: '', v: 'x' }, { k: 'a', v: '1' }, { k: 'b', v: '2' }, { k: 'c', v: '3' }], ev: [{ t: '기사', u: 'javascript:alert(1)', x: '원문' }] }),
+    { kind: 'stat', head: '빨라요', items: [{ k: '판정', v: '29ms' }, { k: 'a', v: '1' }, { k: 'b', v: '2' }], ev: [{ t: '기사', u: '', x: '원문', a: '' }] });
+  assert.equal(cd({ kind: 'none', items: [{ k: 'a', v: 'b' }] }), undefined, '슬라이드 없음');
+  assert.equal(cd({ kind: 'compare', items: [{ k: 'a', v: 'b' }] }), undefined, '비교는 둘이 있어야');
+  assert.equal(cd(null), undefined);
   assert.throws(() => cleanPack({}), /질문을 찾지/);
   assert.throws(() => cleanPack({ questions: [{ q: ' ' }] }), /하나도/);
   assert.throws(() => cleanPack(null), /질문을 찾지/);

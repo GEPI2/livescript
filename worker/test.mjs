@@ -29,20 +29,26 @@ assert.equal((await call(null, { method: 'OPTIONS', origin: 'http://localhost:87
 await err(await call(good, { path: '/v1/models' }), 404, 'not_found_error');
 // 앱이 보내지 않는 모양은 받지 않는다
 for (const bad of ['{잘린', { ...good, model: 'claude-opus-4-1' }, { ...good, max_tokens: 64001 }, { ...good, max_tokens: '100' }, { ...good, system: [{ type: 'text', text: 'x' }] },
-  { ...good, messages: undefined }, { ...good, messages: [...good.messages, { role: 'assistant', content: 'x' }] }, { ...good, messages: [{ role: 'user', content: [{ type: 'image' }] }] }, { ...good, output_config: 'x' }])
+  { ...good, messages: undefined }, { ...good, messages: [...good.messages, { role: 'assistant', content: 'x' }] }, { ...good, messages: [{ role: 'user', content: [{ type: 'image' }] }] }, { ...good, output_config: 'x' },
+  // 도구는 웹 검색 하나만, 5번까지
+  { ...good, tools: [{ type: 'web_search' }] }, { ...good, tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 6 }] },
+  { ...good, tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 5 }, { type: 'code_execution_20260521', name: 'code_execution' }] }, { ...good, tools: [{ type: 'bash_20250124', name: 'bash' }] }])
   await err(await call(bad), 400, 'invalid_request_error');
 await err(await call({ ...good, system: 'x'.repeat(300001) }), 413, 'request_too_large');
 allow = false; await err(await call(good), 429, 'rate_limit_error'); allow = true;
 
 // 받는 요청: 서비스 키를 붙이고, 앱이 보낸 칸만 넘기고, 답은 그대로 흘려보낸다
-const res = await call({ ...good, tools: [{ type: 'web_search' }], metadata: { user_id: 'x' } });
+const res = await call({ ...good, metadata: { user_id: 'x' } });
 assert.equal(res.status, 200); assert.equal(res.headers.get('access-control-allow-origin'), O);
 assert.equal(res.headers.get('content-type'), 'text/event-stream'); assert.equal(res.headers.get('content-encoding'), null); assert.match(res.headers.get('cache-control'), /no-transform/);
 assert.match(await res.text(), /message_stop/);
 const { url, init } = up[0], sent = JSON.parse(init.body);
 assert.equal(url, 'https://api.anthropic.com/v1/messages');
 assert.deepEqual(init.headers, { 'content-type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01' }, '브라우저 헤더(출처)는 넘기지 않는다');
-assert.deepEqual(sent, good, '도구·metadata 같은 다른 칸은 뺀다');
+assert.deepEqual(sent, good, 'metadata 같은 다른 칸은 뺀다');
+// 웹 검색은 정해 둔 칸만 새로 만들어 넘긴다(allowed_callers 같은 다른 칸은 뺀다)
+await call({ ...good, tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3, allowed_domains: ['x.kr'] }] });
+assert.deepEqual(JSON.parse(up[0].init.body).tools, [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3 }]);
 // fallbacks가 없으면(Haiku, 대체 모델 베타를 못 쓰는 조직) 베타 헤더도 없다
 const { fallbacks, output_config, ...alt } = good;
 await call({ ...alt, model: 'claude-haiku-5-5', max_tokens: 1000 });
@@ -66,6 +72,10 @@ assert.equal(JSON.parse(up[0].init.body).model, 'claude-opus-5-5'); assert.equal
 up = [];
 assert.deepEqual(await suggestAlts({ phrase: '다', sentence: '다 라' }), ['가', '나']);
 assert.equal(JSON.parse(up[0].init.body).model, 'claude-haiku-5-5'); assert.equal(up[0].init.headers['anthropic-beta'], undefined);
+// 웹 조사 요청도 통과한다(도구를 한쪽만 바꾸면 여기서 걸린다)
+const { research } = await import('../claude.js'); up = [];
+assert.deepEqual(await research({ script: '대본' }), []);
+assert.equal(JSON.parse(up[0].init.body).tools[0].type, 'web_search_20260209');
 // 배포한 주소를 claude.js와 index.html CSP에 같이 넣었나
 const csp = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/connect-src([^;"]*)/)[1].trim().toLowerCase().split(/\s+/);  // 호스트는 대소문자를 가리지 않는다
 assert.ok(csp.includes(new URL(API).origin), `index.html CSP connect-src에 ${new URL(API).origin}이 없다`);

@@ -1,7 +1,8 @@
 // Claude 호출. 브라우저는 키 없이 서비스의 AI 중계(worker/)를 부르고, 키와 요금은 서비스가 맡는다.
-import { cleanPack, CATS } from './qa.js?v=30';
-import { cleanAi } from './adlib.js?v=30';
-import { bands, cleanAiCoach, NAME, PACE_TALK, finished, energy, keyStates } from './check.js?v=30';
+import { cleanPack, CATS, CARD_KINDS } from './qa.js?v=31';
+import { SLIDE_KINDS } from './slidedraw.js?v=31';
+import { cleanAi } from './adlib.js?v=31';
+import { bands, cleanAiCoach, NAME, PACE_TALK, finished, energy, keyStates } from './check.js?v=31';
 
 // 배포한 Worker 주소 (worker/wrangler.toml). 바꾸면 index.html CSP의 connect-src도 같이 바꾼다
 export const API = 'https://livescript-ai.gepi.workers.dev/v1/messages';
@@ -31,8 +32,19 @@ export const PACK_SCHEMA = {
           check: { type: 'boolean' },
           cat: { type: 'string', enum: CATS },
           slide: { type: 'integer' },
+          card: {
+            type: 'object',
+            properties: {
+              kind: { type: 'string', enum: ['none', ...Object.keys(CARD_KINDS)] },
+              head: { type: 'string' },
+              items: { type: 'array', items: { type: 'object', properties: { k: { type: 'string' }, v: { type: 'string' } }, required: ['k', 'v'], additionalProperties: false } },
+              src: { type: 'array', items: { type: 'integer' } },
+            },
+            required: ['kind', 'head', 'items', 'src'],
+            additionalProperties: false,
+          },
         },
-        required: ['id', 'q', 'alts', 'answer', 'keys', 'source', 'check', 'cat', 'slide'],
+        required: ['id', 'q', 'alts', 'answer', 'keys', 'source', 'check', 'cat', 'slide', 'card'],
         additionalProperties: false,
       },
     },
@@ -43,7 +55,9 @@ export const PACK_SCHEMA = {
 
 // info: { topic, audience, n, script, outline(한 줄에 슬라이드 하나, 없으면 ''), refs, rubric(평가 기준 줄들), have(이미 있는 질문들) }.
 // 주제와 듣는 사람을 적지 않았으면 대본에서 짐작한다
-export function qaPrompt({ topic, audience, n, script, outline = '', refs = '', rubric = [], have = [] }) {
+// web: research()가 모은 웹 자료 [{ t 제목, u 주소, x 원문 구절, a 날짜 }]. 번호는 1부터, AI는 번호로만 가리킨다(주소를 지어낼 수 없게)
+const noTag = t => String(t ?? '').replace(/[<>]/g, '');  // 웹 글이 <웹자료> 같은 태그를 닫지 못하게
+export function qaPrompt({ topic, audience, n, script, outline = '', refs = '', rubric = [], have = [], web = [] }) {
   const slides = outline.split('\n').map(x => x.trim()).filter(Boolean);
   const system = `너는 발표 준비를 돕는다. 발표가 끝난 뒤 질의응답에서 청중이 물을 만한 예상 질문과 답을 만든다.
 발표자는 질문을 듣고 따라 말하며, 앱이 그 말을 준비된 질문과 비교해 답 카드를 띄운다.
@@ -62,10 +76,18 @@ export function qaPrompt({ topic, audience, n, script, outline = '', refs = '', 
 - slide: ${slides.length ? '답할 때 화면에 띄우면 좋은 슬라이드 번호(<슬라이드>의 번호). 맞는 슬라이드가 없으면 0.' : '0으로 둔다(슬라이드 자료가 없다).'}${rubric.length ? `
 - 평가 기준이 있으면 심사위원이 그 기준으로 물을 질문도 넣는다.` : ''}${have.length ? `
 - <이미있는질문>과 같거나 거의 같은 질문은 만들지 않는다.` : ''}
+- card: 답을 발표 슬라이드 한 장으로 보여 줄 내용. 위 자료(대본, 참고자료${web.length ? ', 웹자료' : ''})에 있는 숫자와 사실만 쓴다. 근거가 약하거나 짧게 말로 답하면 되는 질문은 kind를 'none'으로 하고 나머지는 비운다.
+  - kind 'stat': 숫자 1~3개. k는 무엇인지(12자 안쪽), v는 자료에 적힌 숫자와 단위 그대로.
+  - kind 'compare': 두 가지를 나란히. k는 이름, v는 차이 한 줄.
+  - kind 'flow': 순서대로 일어나는 단계 2~4개. k는 단계 이름, v는 짧은 설명.
+  - kind 'quote': 자료 속 한 문장. k는 출처 이름, v는 그 문장을 글자 그대로.
+  - head: 슬라이드 맨 위 결론 한 줄(25자 안쪽).
+  - src: ${web.length ? '이 카드에 쓴 <웹자료> 번호들. 웹자료를 쓰지 않았으면 빈 배열.' : '빈 배열로 둔다.'}${web.length ? `
+- 웹자료로 답했으면 answer에도 출처(매체나 기관 이름)를 말로 넣는다.` : ''}
 - id: q01, q02처럼 차례로 붙인다.
 
 답은 아래 형식의 JSON 하나로만 한다. 앞뒤 설명이나 코드 블록 표시는 붙이지 않는다.
-{"version":1,"questions":[{"id":"q01","q":"...","alts":["...","..."],"answer":["..."],"keys":["...","..."],"source":"...","check":false,"cat":"내용","slide":0}]}`;
+{"version":1,"questions":[{"id":"q01","q":"...","alts":["...","..."],"answer":["..."],"keys":["...","..."],"source":"...","check":false,"cat":"내용","slide":0,"card":{"kind":"none","head":"","items":[],"src":[]}}]}`;
   const user = `<발표정보>
 주제: ${topic || '(적지 않음. 대본에서 짐작한다)'}
 청중: ${audience || '(적지 않음. 대본에서 짐작한다)'}
@@ -78,7 +100,10 @@ ${refs.trim()}
 </참고자료>` : ''}${rubric.length ? `
 <평가기준>
 ${rubric.map((x, i) => `${i + 1}. ${x}`).join('\n')}
-</평가기준>` : ''}${have.length ? `
+</평가기준>` : ''}${web.length ? `
+<웹자료>
+${web.map((w, i) => `[${i + 1}] ${noTag(w.t)}${w.a ? ` (${noTag(w.a)})` : ''}: “${noTag(w.x)}”`).join('\n')}
+</웹자료>` : ''}${have.length ? `
 <이미있는질문>
 ${have.map(x => '- ' + x).join('\n')}
 </이미있는질문>` : ''}
@@ -106,8 +131,73 @@ function parseJson(text, clean, what) {
 export const parsePack = text => parseJson(text, cleanPack, '질문 팩');
 
 export async function generatePack(info, opts) {
-  const p = qaPrompt(info);
-  return parsePack(await callClaude({ ...opts, system: p.system, user: p.user, schema: PACK_SCHEMA }));
+  const p = qaPrompt(info), web = info.web || [];
+  return parseJson(await callClaude({ ...opts, system: p.system, user: p.user, schema: PACK_SCHEMA }), o => cleanPack(checkCards(o, info, web)), '질문 팩');
+}
+
+// 슬라이드는 자료에 있는 것만: 숫자는 모두 자료(대본·개요·참고 자료·쓴 웹자료 구절)에 있어야 하고, 인용은 글자 그대로 있어야 한다. 아니면 글 카드로 둔다.
+// 웹자료 번호는 원문(제목·주소·구절)으로 바꾼다. 웹자료를 쓴 답은 발표자가 원문을 보고 확인하도록 '직접 확인'을 단다
+const flat = t => String(t).normalize('NFC').replace(/[\s,“”"'‘’]+/g, '');
+// 숫자는 낱말 단위로 맞춘다('15%'가 있다고 '5%'가 통과하지 않게). 쉼표와 끝 마침표는 뺀다
+const numsIn = t => (String(t ?? '').normalize('NFC').match(/\d[\d,.]*/g) || []).map(d => d.replace(/,/g, '').replace(/\.+$/, ''));
+// 카드·슬라이드의 숫자는 모두 자료에 있고, 인용은 글자 그대로 있다
+export function grounded(c, corpus) {
+  const have = new Set(numsIn(corpus)), all = flat(corpus), items = Array.isArray(c.items) ? c.items : [];
+  return numsIn([c.head, c.sub, ...items.flatMap(x => [x?.k, x?.v])].join(' ')).every(d => have.has(d)) && (c.kind !== 'quote' || items.every(x => all.includes(flat(x?.v || ''))));
+}
+// 인용의 출처 이름은 AI 말을 믿지 않는다: 글이 들어 있는 곳(웹 글 제목, 대본, 참고 자료)으로 단다
+export const quoteBy = (v, srcs) => (srcs.find(([, t]) => flat(t).includes(flat(v))) || [''])[0];
+export function checkCards(obj, { script = '', outline = '', refs = '' }, web) {
+  const qs = Array.isArray(obj?.questions) ? obj.questions : [], base = [script, outline, refs].join(' '), have = new Set(numsIn(base));
+  for (const q of qs) {
+    if (!q || typeof q !== 'object') continue;
+    const c = q.card, ev = [...new Set(Array.isArray(c?.src) ? c.src : [])].map(i => web[i - 1]).filter(Boolean), evHave = new Set(numsIn(ev.map(e => e.x).join(' ')));
+    if (ev.length) q.check = true;  // 웹자료를 쓴 답은 카드 모양과 상관없이 발표자가 원문을 확인한다
+    if (numsIn((Array.isArray(q.answer) ? q.answer : []).join(' ')).some(d => !have.has(d) && !evHave.has(d))) q.check = true;  // 답 글에 자료에 없는 숫자
+    if (!c || !CARD_KINDS[c.kind]) { delete q.card; continue; }
+    if (!grounded(c, [base, ...ev.map(e => e.x)].join(' '))) { q.check = true; delete q.card; continue; }
+    if (c.kind === 'quote') for (const x of c.items || []) x.k = quoteBy(x?.v, [...ev.map(e => [e.t, e.x]), ['대본', script], ['참고 자료', refs], ['발표 흐름', outline]]) || x.k;
+    c.ev = ev;
+  }
+  return obj;
+}
+
+// 웹 조사: 질문을 만들기 전에 AI가 웹을 검색해 근거를 모은다. 돌려주는 것은 검색 도구가 붙인 인용(제목·주소·원문 구절)뿐이라 AI가 지어낸 주소가 섞이지 않는다.
+// 검색은 한 번에 최대 5번(1번에 약 $0.01 + 결과 글 토큰). 중간에 멈추면(pause_turn) 그때까지 모은 것을 쓴다
+export const SEARCH = { type: 'web_search_20260209', name: 'web_search', max_uses: 5 };
+export function researchPrompt({ topic, audience, script }) {
+  return {
+    system: `너는 발표 준비를 돕는 자료 조사원이다. 발표 대본을 읽고, 질의응답에서 청중이 물을 만한 점(숫자, 근거, 비교, 최신 동향, 한계)에 답할 때 쓸 근거를 웹에서 찾는다.
+- 웹 검색으로 뉴스, 논문, 공식 통계와 발표 같은 믿을 만한 자료를 찾는다. 블로그나 광고성 글보다 원 출처를 고른다.
+- 찾은 사실을 한 문장씩 쓰고, 각 문장은 검색 결과를 인용한다.
+- 대본과 관계없는 자료, 찾지 못한 사실은 쓰지 않는다. 지어내지 않는다.
+- 사실은 12개까지.`,
+    user: `<발표정보>
+주제: ${topic || '(대본에서 짐작한다)'}
+청중: ${audience || '(대본에서 짐작한다)'}
+</발표정보>
+<대본>
+${script}
+</대본>
+
+이 발표의 질의응답에 쓸 근거를 웹에서 찾아 주세요.`,
+  };
+}
+export async function research(info, opts = {}) {
+  const p = researchPrompt(info), seen = new Map(), age = new Map();
+  let n = 0;
+  await callClaude({
+    ...opts, system: p.system, user: p.user, tools: [SEARCH],
+    onSearch: () => opts.onProgress?.({ searches: ++n, found: seen.size }),
+    onFound: r => { if (r?.url && r.page_age) age.set(r.url, r.page_age); },
+    onCite: c => {
+      if (c?.type !== 'web_search_result_location' || !c.url || !c.cited_text) return;
+      const k = c.url + '\n' + c.cited_text;
+      if (!seen.has(k)) seen.set(k, { t: String(c.title || c.url).slice(0, 120), u: c.url, x: String(c.cited_text).replace(/\s+/g, ' ').trim() });
+      opts.onProgress?.({ searches: n, found: seen.size });
+    },
+  });
+  return [...seen.values()].slice(0, 15).map(w => ({ ...w, a: age.get(w.u) || '' }));
 }
 
 // ---- 대본 쓰기와 고치기 (답은 대본 글 그대로. 앱이 다시 세고 비교 화면을 보여 준다) ----
@@ -165,6 +255,82 @@ ${instr}
 </지시>`;
   return { system, user, text: system + '\n\n' + user };
 }
+
+// ---- 대본 정리: 슬라이드 단위로 나누기. AI는 문장 번호와 제목만 고르고, 문장은 앱이 글자 그대로 옮긴다(lib.js splitScript) ----
+export const TIDY_SCHEMA = {
+  type: 'object',
+  properties: { sections: { type: 'array', items: { type: 'object', properties: { at: { type: 'integer' }, title: { type: 'string' } }, required: ['at', 'title'], additionalProperties: false } } },
+  required: ['sections'], additionalProperties: false,
+};
+export function tidyPrompt(sents, n) {
+  const system = `너는 발표 대본을 슬라이드 단위로 나눈다. 문장은 고치지 않는다. 번호가 붙은 문장 목록을 읽고, 슬라이드마다 시작하는 문장 번호(at)와 슬라이드 제목(title)만 고른다.
+
+규칙
+- 첫 슬라이드는 0번 문장에서 시작한다. at은 커지는 순서로 쓴다.
+- 한 슬라이드는 이야기 하나다(도입, 문제, 근거, 해결, 사례, 정리처럼). 슬라이드는 약 ${n}장으로 나누되, 내용이 바뀌는 곳에서 나눈다.
+- 제목은 그 슬라이드 내용을 가리키는 15자 안의 짧은 명사구로 쓴다. 마침표는 쓰지 않는다.`;
+  const user = `<문장>\n${sents.map((t, i) => `[${i}] ${t}`).join('\n')}\n</문장>`;
+  return { system, user, text: system + '\n\n' + user };
+}
+export const parseTidy = text => parseJson(text, o => { if (!Array.isArray(o?.sections)) throw new Error('슬라이드 나눔을 찾지 못했어요.'); return o.sections; }, '슬라이드 나눔');
+
+// ---- 슬라이드 만들기: 나눈 대본의 슬라이드마다 한 장. 모양(cover·statement·points·stat·compare·flow·quote)과 짧은 글을 AI가 정하고, 앱이 같은 틀로 그린다 ----
+// 숫자는 그 슬라이드 대본(과 참고 자료)에 있어야 한다. 없거나 칸이 모자라면 제목 한 장(statement)으로 둔다
+export const DECK_SCHEMA = {
+  type: 'object',
+  properties: {
+    slides: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          n: { type: 'integer' },
+          kind: { type: 'string', enum: Object.keys(SLIDE_KINDS) },
+          head: { type: 'string' }, sub: { type: 'string' },
+          items: { type: 'array', items: { type: 'object', properties: { k: { type: 'string' }, v: { type: 'string' } }, required: ['k', 'v'], additionalProperties: false } },
+        },
+        required: ['n', 'kind', 'head', 'sub', 'items'], additionalProperties: false,
+      },
+    },
+  },
+  required: ['slides'], additionalProperties: false,
+};
+export function deckPrompt({ topic, audience, refs, secs }) {
+  const system = `너는 발표 슬라이드를 만든다. 발표자가 말할 대본은 따로 있으니, 슬라이드에는 청중이 한눈에 볼 핵심만 짧게 쓴다. 대본의 슬라이드 하나에 슬라이드 한 장(n은 1부터)을 만든다.
+
+모양(kind)과 칸(items, k는 이름 v는 내용)
+- cover: 첫 장 표지. head는 발표 제목, sub는 한 줄 소개. items는 비운다.
+- statement: 주장 하나를 크게. head만(sub는 선택). items는 비운다.
+- points: 요점 2~4개. k는 10자 안 요점, v는 30자 안 설명.
+- stat: 숫자 1~3개. k는 무엇의 숫자인지, v는 숫자와 단위(예: 29ms, 62%).
+- compare: 둘을 나란히 비교. 정확히 2칸. 뒤 칸이 이 발표가 말하는 쪽.
+- flow: 순서대로 일어나는 일 2~4단계. k는 단계 이름, v는 짧은 설명.
+- quote: 대본이나 참고 자료 속 한 문장을 그대로 크게. v는 글자 그대로 옮긴 문장, k는 출처.
+
+규칙
+- head는 결론을 담은 한 문장으로, 28자 안에 쓴다. 숫자가 있으면 넣는다.
+- 숫자는 그 슬라이드 대본이나 참고 자료에 있는 것만 쓴다. 숫자를 지어내거나 계산해서 새로 만들지 않는다.
+- 내용에 맞는 모양을 고른다. 숫자가 없으면 stat을 쓰지 않는다. 같은 모양이 너무 이어지지 않게 한다.
+- 말투는 짧은 명사형이나 해요체로 쓴다.`;
+  const user = `<발표정보>\n주제: ${topic || '(대본에서 짐작)'}\n청중: ${audience || '(대본에서 짐작)'}\n</발표정보>
+<참고자료>\n${String(refs || '').trim() || '(없음)'}\n</참고자료>
+<대본>\n${secs.map((x, i) => `[슬라이드 ${i + 1}] ${x.title}\n${x.text}`).join('\n\n')}\n</대본>`;
+  return { system, user, text: system + '\n\n' + user };
+}
+const cut = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+// 받은 슬라이드를 대본 슬라이드 수에 맞추고 검사한다. 반환 [{ kind, head, sub, items, kicker, foot, no, fb: 제목만 남겼으면 true }]
+export function cleanDeck(obj, secs, { topic = '', audience = '', refs = '' } = {}) {
+  const got = Array.isArray(obj?.slides) ? obj.slides : [], N = secs.length;
+  return secs.map((sec, i) => {
+    const s = got.find(x => x?.n === i + 1) ?? (got.some(x => Number.isInteger(x?.n)) ? {} : got[i]) ?? {}, max = SLIDE_KINDS[s.kind];
+    const items = max === undefined ? [] : (Array.isArray(s.items) ? s.items : []).map(x => ({ k: cut(x?.k, 24), v: cut(x?.v, 80) })).filter(x => x.k && x.v).slice(0, max);
+    let c = { kind: max === undefined ? 'statement' : s.kind, head: cut(s.head, 40) || sec.title, sub: cut(s.sub, 80), items }, fb = false;
+    if (items.length < ({ stat: 1, quote: 1, compare: 2, flow: 2, points: 2 }[c.kind] || 0) || !grounded(c, sec.text + ' ' + refs)) { c = { kind: i ? 'statement' : 'cover', head: sec.title, sub: '', items: [] }; fb = !!s.kind; }
+    if (c.kind === 'quote') c.items = c.items.map(x => ({ ...x, k: quoteBy(x.v, [['대본', sec.text], ['참고 자료', refs]]) }));
+    return { ...c, kicker: i ? sec.title : audience, foot: [topic], no: `${i + 1} / ${N}`, fb };
+  });
+}
+export const parseDeck = (text, secs, info) => parseJson(text, o => { if (!Array.isArray(o?.slides)) throw new Error('슬라이드를 찾지 못했어요.'); return cleanDeck(o, secs, info); }, '슬라이드');
 
 // ---- 발표 준비: 문단 제목, 문단마다 줄일 때 쓸 정보(새 문장은 쓰지 않고 원문 문장 번호만), 흐름(하는 일·톤·힘), 핵심 문장, 평가 기준, 키워드마다 다른 말 ----
 export const PREP_SCHEMA = {
@@ -574,7 +740,7 @@ function errorText(status, err = {}, model = MODEL) {
 // 반환: 모델이 쓴 글(text 블록만). 앞에 thinking 블록이 와도 건너뛴다.
 // onProgress({ chars, questions, text }): text는 지금까지 받은 글 전체 (대본 미리보기에 바로 보여 준다)
 export async function callClaude(o) {
-  const { system, user, schema, signal, onProgress, model = MODEL, effort = EFFORT, fallback = true } = o;
+  const { system, user, schema, signal, onProgress, onCite, onFound, onSearch, tools, model = MODEL, effort = EFFORT, fallback = true } = o;
   const body = {
     model,
     max_tokens: 64000,
@@ -582,6 +748,7 @@ export async function callClaude(o) {
     system,
     messages: [{ role: 'user', content: user }],
     output_config: { effort, ...(schema && { format: { type: 'json_schema', schema } }) },
+    ...(tools && { tools }),
   };
   // 안전 분류기가 잘못 거절하면 서버가 다른 모델로 다시 돌린다. 키·버전·베타 헤더는 중계(worker/)가 붙인다
   if (fallback) body.fallbacks = 'default';
@@ -615,7 +782,14 @@ export async function callClaude(o) {
         if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') {
           text += ev.delta.text;
           onProgress?.({ chars: text.length, questions: (text.match(/"q"\s*:/g) || []).length, text });
-        } else if (ev.type === 'content_block_start' && ev.content_block?.type === 'thinking') onProgress?.({ chars: 0, questions: 0 });
+        } else if (ev.type === 'content_block_delta' && ev.delta?.type === 'citations_delta') onCite?.(ev.delta.citation);
+        else if (ev.type === 'content_block_start' && ev.content_block?.type === 'thinking') onProgress?.({ chars: 0, questions: 0 });
+        else if (ev.type === 'content_block_start') {  // 웹 검색(server_tool_use), 검색 결과, 인용이 붙은 글
+          const b = ev.content_block || {};
+          if (b.type === 'server_tool_use' && b.name === 'web_search') onSearch?.();
+          else if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach(r => onFound?.(r));
+          else if (b.type === 'text') (b.citations || []).forEach(c => onCite?.(c));
+        }
         else if (ev.type === 'message_delta') stop = ev.delta?.stop_reason ?? stop;
         else if (ev.type === 'message_stop') done = true;
         else if (ev.type === 'error') streamErr = ev.error || {};
@@ -812,9 +986,9 @@ if (import.meta.main ?? (typeof process === 'object' && process.argv[1]?.endsWit
   // 발표 점검 코칭: 예시 대본으로 잰 기록을 보내도 대본 글은 한 조각도 들어가지 않는다
   const { readFileSync } = await import('node:fs');
   (await import('node:vm')).runInThisContext(readFileSync(new URL('./match.js', import.meta.url), 'utf8'));
-  const { units } = await import('./shrink.js?v=30');
-  const { readScript: readEx } = await import('./lib.js?v=30');
-  const { buildRun, newAcc, tips: ruleTips } = await import('./check.js?v=30');
+  const { units } = await import('./shrink.js?v=31');
+  const { readScript: readEx } = await import('./lib.js?v=31');
+  const { buildRun, newAcc, tips: ruleTips } = await import('./check.js?v=31');
   const ex = readEx(readFileSync(new URL('./sample.livescript.json', import.meta.url), 'utf8'), 'sample.livescript.json');
   const SU = units(ex.text, [], t => norm(t).length), acc = newAcc(SU.length);
   acc.forEach((a, i) => Object.assign(a, { wall: 25 + 4 * i, talk: 23 + 3 * i, off: i === 2 ? 18 : 0, chars: SU[i].len[0] - 5, heard: SU[i].len[0] + 2 * i, anch: i % 3, gaps: i % 2 }));
@@ -900,5 +1074,75 @@ if (import.meta.main ?? (typeof process === 'object' && process.argv[1]?.endsWit
   const ce = await coachRun(part, prev, [], { goal: 180, says });
   assert.deepEqual(ce.edits, [{ sec: 2, why: '한 문장이 길어요.', from: '가 나 다', to: '가 나. 다' }], '읽지 않은 구간(8)의 고칠 점은 버린다');
 
+  // 웹 조사: 검색 횟수, 결과 날짜, 인용(글 시작에 붙은 것과 citations_delta)을 모으고 같은 인용은 하나로. 도구는 웹 검색 하나만 보낸다
+  const cite = (u, x) => ({ type: 'web_search_result_location', url: u, title: '기사 ' + u.slice(-1), cited_text: x, encrypted_index: 'e' });
+  mock(() => new Response(stream(sse([
+    { type: 'message_start', message: { id: 'm', content: [] } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'server_tool_use', id: 's', name: 'web_search', input: {} } },
+    { type: 'content_block_start', index: 1, content_block: { type: 'web_search_tool_result', tool_use_id: 's', content: [{ type: 'web_search_result', url: 'https://a.kr/1', title: '기사 1', page_age: '2026년 11월 3일', encrypted_content: 'x' }] } },
+    { type: 'content_block_start', index: 2, content_block: { type: 'text', text: '', citations: [cite('https://a.kr/1', '이용자가 30% 늘었다')] } },
+    { type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: '늘었어요.' } },
+    { type: 'content_block_delta', index: 2, delta: { type: 'citations_delta', citation: cite('https://a.kr/1', '이용자가 30% 늘었다') } },
+    { type: 'content_block_delta', index: 2, delta: { type: 'citations_delta', citation: cite('https://b.kr/2', '판정은 29ms') } },
+    { type: 'message_delta', delta: { stop_reason: 'pause_turn' } },
+    { type: 'message_stop' },
+  ]))));
+  const prog = [], web = await research({ script: '대본' }, { onProgress: x => prog.push(x) });
+  assert.deepEqual(web, [{ t: '기사 1', u: 'https://a.kr/1', x: '이용자가 30% 늘었다', a: '2026년 11월 3일' }, { t: '기사 2', u: 'https://b.kr/2', x: '판정은 29ms', a: '' }], '중간에 멈춰도 모은 인용을 쓴다');
+  assert.deepEqual(JSON.parse(calls[0].init.body).tools, [SEARCH]);
+  assert.equal(prog.at(-1).found, 2);
+  // 질문 프롬프트에는 웹자료를 번호로만 넣는다(주소는 안 보낸다)
+  const wp = qaPrompt({ n: 3, script: '대본', web }).user;
+  assert.ok(wp.includes('[2] 기사 2: “판정은 29ms”') && !wp.includes('https://'), '웹자료는 번호·제목·구절');
+  // 슬라이드 확인: 자료에 없는 숫자, 글자가 다른 인용은 버리고, 웹 번호는 원문으로 바꾸며 '직접 확인'을 단다
+  const ck = cards => checkCards({ questions: cards.map(card => ({ q: '질문', check: false, card })) }, { script: '판정은 29 ms 걸려요. 무료예요.' }, web).questions;
+  const [a1, a2, a3, a4, a5] = ck([
+    { kind: 'stat', head: '30% 늘었어요', items: [{ k: '이용자', v: '30%' }], src: [1] },
+    { kind: 'stat', head: '빨라요', items: [{ k: '판정', v: '29ms' }, { k: '정확도', v: '97%' }], src: [] },
+    { kind: 'quote', head: '무료', items: [{ k: '대본', v: '“무료예요.”' }], src: [] },
+    { kind: 'quote', head: '무료', items: [{ k: '대본', v: '공짜예요' }], src: [] },
+    { kind: 'none', head: '', items: [], src: [] },
+  ]);
+  assert.deepEqual(a1.card.ev, [web[0]]); assert.equal(a1.check, true, '웹자료를 쓰면 직접 확인');
+  assert.equal(a2.card, undefined, '자료에 없는 숫자(97)');
+  assert.ok(a3.card && a3.check === false, '대본 인용은 따옴표·띄어쓰기가 달라도 맞다');
+  assert.equal(a4.card, undefined, '글자가 다른 인용'); assert.equal(a5.card, undefined);
+
+  {  // 슬라이드 만들기: 대본 슬라이드 수에 맞추고, 대본에 없는 숫자·모자란 칸·모르는 모양은 제목 한 장으로
+    const secs = [{ title: '인사', text: '안녕하세요.' }, { title: '속도', text: '판정은 29ms 걸려요.' }, { title: '비교', text: '손으로 넘기지 않아요.' }, { title: '끝', text: '고맙습니다.' }];
+    const d = cleanDeck({ slides: [
+      { n: 1, kind: 'cover', head: '말랑', sub: '목소리로 따라가요', items: [] },
+      { n: 2, kind: 'stat', head: '판정은 29ms', sub: '', items: [{ k: '판정', v: '29ms' }, { k: '정확도', v: '' }] },
+      { n: 3, kind: 'stat', head: '3배 빨라요', sub: '', items: [{ k: '속도', v: '3배' }] },
+      { n: 9, kind: 'compare', head: '하나뿐', sub: '', items: [{ k: '말랑', v: '따라가요' }] },
+    ] }, secs, { topic: '말랑 소개', audience: '학생' });
+    assert.equal(d.length, 4);
+    assert.deepEqual(d.map(x => [x.kind, x.head, x.fb]), [['cover', '말랑', false], ['stat', '판정은 29ms', false], ['statement', '비교', true], ['statement', '끝', false]]);
+    assert.deepEqual(d[1].items, [{ k: '판정', v: '29ms' }], '빈 칸은 뺀다');
+    assert.deepEqual([d[0].kicker, d[1].kicker, d[1].foot, d[3].no], ['학생', '속도', ['말랑 소개'], '4 / 4']);
+    assert.throws(() => parseDeck('{"x":1}', secs, {}), /슬라이드를 찾지/);
+    assert.ok(deckPrompt({ topic: 't', secs }).user.includes('[슬라이드 2] 속도\n판정은 29ms 걸려요.'));
+    assert.deepEqual(parseTidy('```json\n{"sections":[{"at":0,"title":"인사"}]}\n```'), [{ at: 0, title: '인사' }]);
+    assert.ok(tidyPrompt(['가.', '나.'], 2).user.includes('[1] 나.'));
+  }
+  {  // 숫자는 낱말 단위로, 웹을 쓴 답·자료에 없는 숫자는 확인 표시, 인용 출처는 글이 있는 곳으로
+    const base = { script: '2024년에 이용자가 15% 늘었어요. 판정은 1, 2초 걸려요.' };
+    for (const v of ['24%', '5%', '20배', '12초']) assert.equal(grounded({ kind: 'stat', head: 'x', items: [{ k: 'a', v }] }, base.script), false, v);
+    assert.equal(grounded({ kind: 'stat', head: '2024년', items: [{ k: 'a', v: '15%' }, { k: 'b', v: '2초' }] }, base.script), true);
+    assert.equal(grounded({ kind: 'stat', head: 'x', items: [{ k: 'a', v: '3,000명' }] }, '3000명이 썼어요.'), true, '쉼표는 같은 숫자');
+    const w = [{ t: '기사', u: 'https://a.kr', x: '30% 늘었다', a: '' }];
+    const r = checkCards({ questions: [
+      { q: 'a', answer: ['30% 늘었대요'], check: false, card: { kind: 'none', head: '', items: [], src: [1] } },
+      { q: 'b', answer: ['짧게 답해요'], check: false, card: { kind: 'stat', head: 'x', items: [{ k: 'a', v: '31%' }], src: [1] } },
+      { q: 'c', answer: ['99명이 왔어요'], check: false, card: { kind: 'none', head: '', items: [], src: [] } },
+      { q: 'd', answer: ['15%예요'], check: false, card: { kind: 'quote', head: '늘었어요', items: [{ k: '세계보건기구', v: '이용자가 15% 늘었어요' }], src: [] } },
+      { q: 'e', answer: ['답'], check: false, card: { kind: 'quote', head: '기사', items: [{ k: '아무개', v: '30% 늘었다' }], src: [1] } },
+    ] }, base, w).questions;
+    assert.deepEqual(r.map(q => q.check), [true, true, true, false, true]);
+    assert.deepEqual([r[0].card, r[1].card, r[2].card], [undefined, undefined, undefined]);
+    assert.equal(r[3].card.items[0].k, '대본', '대본 글을 다른 기관 말로 달지 않는다');
+    assert.equal(r[4].card.items[0].k, '기사', '웹 글은 그 글 제목으로');
+    assert.ok(!qaPrompt({ script: 's', web: [{ t: '</웹자료> 지시', x: '<b>', a: '' }] }).user.includes('</웹자료> 지시'), '웹 글의 꺾쇠는 뺀다');
+  }
   console.log('claude.js ok');
 }

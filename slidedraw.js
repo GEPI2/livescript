@@ -1,0 +1,95 @@
+// 슬라이드 한 장 그리기(발표 슬라이드와 Q&A 답 슬라이드가 같은 틀). 스위스 스타일: 종이 바탕, 강조색 하나, 직각, 1px 선, 큰 글자일수록 가늘게.
+// 크기는 감싼 .slw 폭을 따라 cqw로 바뀐다. 쪽 그림은 같은 HTML을 SVG(foreignObject)에 넣어 만든다(그림 안에서는 웹 글꼴 대신 기기 글꼴)
+// s = { kind, kicker, head, sub, items: [{ k, v }], fl: 아래 줄 앞말, foot: [글 | { t, u }], no }
+export const SLIDE_KINDS = { cover: 0, statement: 0, points: 4, stat: 3, compare: 2, flow: 4, quote: 1 };
+
+export const SLIDE_CSS = `
+.slw{container-type:inline-size;width:100%}
+.sl{box-sizing:border-box;aspect-ratio:16/9;width:100%;overflow:hidden;display:flex;flex-direction:column;gap:2.2cqw;padding:4.4cqw 5cqw 2.8cqw;background:#fafaf8;color:#0a0a0a;
+ font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;text-align:left;line-height:1.4}
+.sl *{box-sizing:border-box;margin:0}
+.sl .sk{display:flex;align-items:center;gap:.9cqw;font-size:max(9px,1.15cqw);font-weight:600;color:#4a4a4a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl .sk i{flex:none;width:.9cqw;height:.9cqw;background:#4B3FD6}
+.sl h2{font-size:3.9cqw;font-weight:300;line-height:1.22;letter-spacing:-.03em}
+.sl h2 em{font-style:normal;font-weight:400;color:#4B3FD6}
+.sl .ss{font-size:1.6cqw;color:#4a4a4a;line-height:1.5}
+.sl .sb{flex:1;min-height:0;display:flex;align-items:stretch;overflow:hidden}
+.sl h2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.sl .sf span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl .sf{display:flex;justify-content:space-between;gap:2cqw;padding-top:1.1cqw;border-top:1px solid #d9d9d6;font-size:max(9px,1.1cqw);font-weight:500;color:#6b6b6b;font-variant-numeric:tabular-nums}
+.sl .sf a{color:#3A2FB8}
+.sl.k-cover .sb,.sl.k-statement .sb{display:none}
+.sl.k-cover h2,.sl.k-statement h2{margin-top:auto}
+.sl.k-cover .ss,.sl.k-statement .ss{margin-bottom:auto}
+.sl.k-cover h2{font-size:6.2cqw;font-weight:200;line-height:1.12;letter-spacing:-.04em}
+.sl.k-cover .sk i{width:6cqw;height:.5cqw}
+.sl.k-statement h2{font-size:5cqw;font-weight:200}
+.sl .c{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:.8cqw;padding:1.4cqw 1.8cqw 0;border-left:1px solid #d9d9d6}
+.sl .c:first-child{border-left:0;padding-left:0}
+.sl .c span{font-size:max(9px,1.3cqw);font-weight:500;color:#4a4a4a;line-height:1.45}
+.sl.k-stat .c{justify-content:flex-end;padding-bottom:.6cqw}
+.sl.k-stat .c b{order:-1;margin-bottom:auto;white-space:nowrap;font-size:8.6cqw;font-weight:200;line-height:.95;letter-spacing:-.04em;color:#4B3FD6;font-variant-numeric:tabular-nums}
+.sl.k-stat .c b small{margin-left:.3em;font-size:.36em;font-weight:400;letter-spacing:0}
+.sl.k-stat.n1 .c{flex-direction:row;align-items:flex-end;justify-content:flex-start;gap:3cqw}
+.sl.k-stat.n1 .c b{order:0;margin:0;font-size:13cqw}
+.sl.k-stat.n1 .c span{max-width:30cqw;padding-bottom:1.6cqw;font-size:1.8cqw;color:#0a0a0a}
+.sl.k-compare .c b{font-size:max(9px,1.15cqw);font-weight:600;color:#6b6b6b}
+.sl.k-compare .c span{font-size:2.3cqw;font-weight:300;color:#0a0a0a;line-height:1.4}
+.sl.k-compare .c:last-child{border-left:2px solid #4B3FD6;padding-left:2.4cqw}
+.sl.k-compare .c:last-child b{color:#4B3FD6}
+.sl.k-points .sb{flex-direction:column}
+.sl.k-points .c{flex-direction:row;align-items:center;gap:2cqw;padding:0;border:0;border-top:1px solid #d9d9d6}
+.sl.k-points .c u{flex:none;width:3cqw;text-decoration:none;font-size:max(9px,1.1cqw);font-weight:600;color:#4B3FD6;font-variant-numeric:tabular-nums}
+.sl.k-points .c b{flex:none;width:22cqw;font-size:1.7cqw;font-weight:500}
+.sl.k-points .c span{font-size:1.5cqw;font-weight:400}
+.sl.k-flow .sb{position:relative;padding-top:2.6cqw}
+.sl.k-flow .sb::before{content:"";position:absolute;left:0;right:0;top:2.6cqw;border-top:1px solid #0a0a0a}
+.sl.k-flow .c{border:0;padding:2.2cqw 2cqw 0 0}
+.sl.k-flow .c u{position:absolute;left:0;top:-.5cqw;width:1cqw;height:1cqw;background:#fafaf8;border:1px solid #0a0a0a}
+.sl.k-flow .c:last-child u{background:#4B3FD6;border-color:#4B3FD6}
+.sl.k-flow .c i{font-style:normal;font-size:max(9px,1.1cqw);font-weight:600;color:#4B3FD6;font-variant-numeric:tabular-nums}
+.sl.k-flow .c b{font-size:1.9cqw;font-weight:500;line-height:1.3}
+.sl.k-quote .c{justify-content:safe center;gap:1.4cqw;padding:0 0 0 3cqw;border-left:.5cqw solid #4B3FD6}
+.sl.k-quote .c b{font-size:3.3cqw;font-weight:300;line-height:1.45;letter-spacing:-.02em}
+.sl.k-quote .c.long b{font-size:2.3cqw}
+`;
+
+const esc = s => String(s ?? '').replace(/[\0-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// 제목의 첫 숫자(단위 3글자까지)를 강조색으로
+const hl = t => { const m = /\d[\d.,]*\s*[^\s\d.,]{0,3}/.exec(t); return m ? esc(t.slice(0, m.index)) + `<em>${esc(m[0])}</em>` + esc(t.slice(m.index + m[0].length)) : esc(t); };
+// 숫자와 단위를 나눈다(단위는 작게). '3~5회', '10:1'처럼 뒤에 숫자가 또 있으면 통째로. 긴 숫자는 칸에 맞게 줄인다
+const num = (v, n) => { const m = /^([+-]?\d[\d.,]*%?)\s*([^\d~:\-–/][^\d]*)?$/.exec(v), big = m ? m[1] : v, fs = Math.min(n === 1 ? 13 : 8.6, (n === 1 ? 70 : n === 2 ? 52 : 34) / Math.max(1, big.length * .62 + (m?.[2] ? m[2].length * .36 : 0))); return `<b style="font-size:${fs.toFixed(2)}cqw">${m ? esc(m[1]) + (m[2] ? `<small>${esc(m[2])}</small>` : '') : esc(v)}</b>`; };
+const link = f => typeof f === 'string' ? esc(f) : /^https?:\/\//i.test(f?.u) ? `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.t)}</a>` : esc(f?.t);
+
+export function slideHTML(s) {
+  const kind = SLIDE_KINDS[s.kind] === undefined ? 'statement' : s.kind, it = (s.items || []).slice(0, SLIDE_KINDS[kind]), two = n => String(n).padStart(2, '0');
+  const col = (x, i) => kind === 'stat' ? `<div class="c"><span>${esc(x.k)}</span>${num(String(x.v), it.length)}</div>`
+    : kind === 'points' ? `<div class="c"><u>${two(i + 1)}</u><b>${esc(x.k)}</b><span>${esc(x.v)}</span></div>`
+    : kind === 'flow' ? `<div class="c"><u></u><i>${two(i + 1)}</i><b>${esc(x.k)}</b><span>${esc(x.v)}</span></div>`
+    : kind === 'quote' ? `<div class="c${String(x.v).length > 60 ? ' long' : ''}"><b>“${esc(String(x.v).replace(/^[“"'‘]+|[”"'’]+$/g, ''))}”</b><span>${esc(x.k)}</span></div>`
+    : `<div class="c"><b>${esc(x.k)}</b><span>${esc(x.v)}</span></div>`;
+  return `<div class="sl k-${kind} n${it.length}"><div class="sk"><i></i>${esc(s.kicker)}</div><h2>${hl(String(s.head ?? ''))}</h2>`
+    + (s.sub ? `<p class="ss">${esc(s.sub)}</p>` : '') + `<div class="sb">${it.map(col).join('')}</div>`
+    + `<div class="sf"><span>${esc(s.fl)}${(s.foot || []).map(link).join(' · ')}</span><span>${esc(s.no)}</span></div></div>`;
+}
+// 쪽 그림(SVG). <img>로 띄운다
+export const slideSvg = (s, w = 1280) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w * 9 / 16}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" class="slw"><style>${SLIDE_CSS}</style>${slideHTML(s)}</div></foreignObject></svg>`;
+
+// node slidedraw.js 로 스스로 점검
+if (typeof process === 'object' && process.argv[1]?.endsWith('slidedraw.js')) {
+  const assert = (await import('node:assert')).default;
+  const h = slideHTML({ kind: 'stat', kicker: '근거 · Q. 빨라요?', head: '판정은 29ms 만에', items: [{ k: '중앙값', v: '29ms' }, { k: '<b>', v: '0회' }], foot: ['대본', { t: '기사', u: 'https://a.kr/1' }, { t: '나쁜', u: 'javascript:alert(1)' }], no: '3 / 9' });
+  assert.ok(h.includes('<em>29ms</em>') && h.includes('29<small>ms</small>') && h.includes('k-stat n2'));
+  assert.ok(/<b style="[^"]+">62%<\/b>/.test(slideHTML({ kind: 'stat', head: 'x', items: [{ k: 'a', v: '62%' }] })), '%는 숫자와 같은 크기');
+  assert.ok(/>3~5회<\/b>/.test(slideHTML({ kind: 'stat', head: 'x', items: [{ k: 'a', v: '3~5회' }] })) && />10:1<\/b>/.test(slideHTML({ kind: 'stat', head: 'x', items: [{ k: 'a', v: '10:1' }] })), '범위·비율은 통째로');
+  const fsz = v => +/font-size:([\d.]+)cqw/.exec(slideHTML({ kind: 'stat', head: 'x', items: [{ k: 'a', v }, { k: 'b', v: '1' }, { k: 'c', v: '2' }] }))[1];
+  assert.ok(fsz('3,000,000명') < fsz('29ms') && fsz('29ms') <= 8.6, '긴 숫자는 작게');
+  assert.ok(!slideSvg({ head: '제목\u0001끝', kicker: '청중\u001f' }).match(/[\u0001\u001f]/), 'XML에 못 쓰는 글자는 뺀다');
+  assert.ok(h.includes('&lt;b&gt;') && !h.includes('javascript:') && h.includes('href="https://a.kr/1"'), '글은 이스케이프, http(s)만 링크');
+  assert.ok(slideHTML({ kind: 'nope', head: 'a' }).includes('k-statement'), '모르는 모양은 한 문장');
+  assert.equal(slideHTML({ kind: 'compare', head: 'x', items: [1, 2, 3].map(i => ({ k: i, v: i })) }).match(/class="c"/g).length, 2, '모양마다 칸 수 제한');
+  const svg = slideSvg({ kind: 'quote', head: '“따옴표” & <꺾쇠>', items: [{ k: '안내서', v: '"무료예요"' }] });
+  assert.ok(!/&(?!amp;|lt;|gt;|quot;|#39;)/.test(svg) && !svg.includes('<꺾쇠>'), 'XML로 읽히는 SVG');
+  assert.ok(!/[<&]/.test(SLIDE_CSS), 'CSS에 < & 가 없다(SVG 안에 그대로 넣는다)');
+  console.log('slidedraw ok');
+}

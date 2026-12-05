@@ -1,22 +1,24 @@
 // 말랑 화면. match.js(전역 norm, normMap, anchors, follow, MARK)를 먼저 불러온다.
-import { cleanPack, prepare, rank, confidence, scriptHits, packHash, toB64, fromB64, loadModel, modelCached, embed, embedAll, REV, DIM, CATS, norm as plain } from './qa.js?v=30';
-import { generatePack, parsePack, callClaude, scriptPrompt, editPrompt, prepPrompt, parsePrep, PREP_SCHEMA, suggestAlts, summarizeAdlib, coachRun, rubOf } from './claude.js?v=30';
-import { diff, paras, paraRange, paraSpans, sentSpans, around, addVersion, hashText, cleanScript, readScript, headOf, slideHead, cleanParaSlide } from './lib.js?v=30';
-import { slidesFrom, outlineLines, topicOf, pdfThumbs } from './slides.js?v=30';
-import { align, swaps, suggest, applyReplace, packSays, readSays, addSays, compareRun, hardWords, wordKey, sentSaid } from './compare.js?v=30';
-import { units, shrunk, plan, remap, unitAt, strikes, modeLevels, LABEL } from './shrink.js?v=30';
-import { loadJev, closeJev, jevCached, rerank, SIZE as JEV_SIZE, TIMEOUT as JEV_TIMEOUT } from './jev.js?v=30';
-import { collector, readSegs, summary, insertAfter, head, addText, MAX as AD_MAX, CTX } from './adlib.js?v=30';
+import { cleanPack, prepare, rank, confidence, scriptHits, packHash, toB64, fromB64, loadModel, modelCached, embed, embedAll, REV, DIM, CATS, norm as plain } from './qa.js?v=31';
+import { generatePack, research, parsePack, callClaude, scriptPrompt, editPrompt, prepPrompt, parsePrep, PREP_SCHEMA, suggestAlts, summarizeAdlib, coachRun, rubOf, TIDY_SCHEMA, tidyPrompt, parseTidy, DECK_SCHEMA, deckPrompt, parseDeck } from './claude.js?v=31';
+import { SLIDE_CSS, slideHTML, slideSvg } from './slidedraw.js?v=31';
+import { diff, paras, paraRange, paraSpans, sentSpans, around, addVersion, hashText, cleanScript, readScript, headOf, slideHead, cleanParaSlide, bodySents, splitScript } from './lib.js?v=31';
+import { slidesFrom, outlineLines, topicOf, pdfThumbs } from './slides.js?v=31';
+import { align, swaps, suggest, applyReplace, packSays, readSays, addSays, compareRun, hardWords, wordKey, sentSaid } from './compare.js?v=31';
+import { units, shrunk, plan, remap, unitAt, strikes, modeLevels, LABEL } from './shrink.js?v=31';
+import { loadJev, closeJev, jevCached, rerank, SIZE as JEV_SIZE, TIMEOUT as JEV_TIMEOUT } from './jev.js?v=31';
+import { collector, readSegs, summary, insertAfter, head, addText, MAX as AD_MAX, CTX } from './adlib.js?v=31';
 import { modeOf, micIdle, mixKind, secMap, sentAt, newHear, hearStep, hearReset, readHear, newAcc, tickAcc, packAcc, readAcc, ringPush, speechRate,
   newPace, paceHold, paceStep, newCue, cueStep, readSignal, frames, deviceKind, browserKey, audioDefault, newWatch, watchdog, blockOf, audioNote, W_WIN,
   buildRun, readRuns, upsertRun, saveRuns, runLabel, sumLines, statCards, secRows, tips, fixedTips, toneLines, NAME,
   newQuiet, quietStep, secPe, dwell, prePause, pauseMid, clip, keyRows, keyStates, energy, flowGap, PE, DRIFT, KEYS,
-  READ_TEST, TEST_END, TEST_LO, TEST_HI, testRate, voiceSum, voiceCards, paceWord, PACE_SLOW, PACE_FAST, PACE_NEWS, RULES, tipRule, splitTip, oftenTips } from './check.js?v=30';
+  READ_TEST, TEST_END, TEST_LO, TEST_HI, testRate, voiceSum, voiceCards, paceWord, PACE_SLOW, PACE_FAST, PACE_NEWS, RULES, tipRule, splitTip, oftenTips } from './check.js?v=31';
 
 const $ = id => document.getElementById(id);
 history.scrollRestoration = 'manual';  // 새로고침하면 브라우저가 옛 스크롤 자리로 되돌리지 않고 render()가 지금 줄을 1/3에 둔다
 // 배포 직후 옛 index.html과 섞여 아래에서 멈춰도, 빈 편집창에 친 글이 저장된 대본을 덮어쓰지 않게 다 불러올 때까지 잠근다 (맨 아래에서 푼다)
 $('text').readOnly = true;
+document.head.append(Object.assign(document.createElement('style'), { textContent: SLIDE_CSS }));  // 슬라이드 모양(답 슬라이드·만든 슬라이드 미리보기)
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
@@ -2405,6 +2407,7 @@ function openCard(q, top = [], text = '', how = '', rank = -1) {
   }
   $('cardSrc').textContent = q.source ? '근거: ' + q.source : '';
   $('cardSrc').hidden = !q.source;
+  cardSlide(q);
   cardMat(q);
   // 카드 아래: 다른 후보(번호는 순위)와 '해당 없음'. 답의 일부로 보이지 않게 이름표를 단다
   const more = $('cardMore');
@@ -2511,7 +2514,22 @@ function field(tag, label, value, set) {
 }
 
 // 분류마다 묶고(CATS 차례, 분류가 없으면 '기타'), 질문은 한 줄로 접어 둔다. 찾기 칸은 질문과 바꿔 묻는 말에서 찾는다
+// 발표 준비 순서: 대본 → 슬라이드로 나누기 → 슬라이드 만들기 → 질문 만들기 → 답 슬라이드. 끝난 단계는 ✓, 다음 단계는 채운 단추
+function updFlow() {
+  const text = $('text').value, ps = paraSpans(text);
+  const ok = { gen: !!text.trim(), tidy: ps.filter(([a, b]) => slideHead(text.slice(a, b))).length >= 2, deck: slideRec?.kind === 'ai', qa: draft.some(q => q.q.trim()), ans: draft.some(q => q.card) };
+  const next = Object.keys(ok).find(k => !ok[k]);
+  for (const b of $('flow').querySelectorAll('button')) { b.classList.toggle('ok', ok[b.dataset.f]); b.classList.toggle('next', b.dataset.f === next); }
+}
+$('flow').onclick = e => {
+  const f = e.target.closest('button')?.dataset.f;
+  const done = e.target.closest('button').classList.contains('ok');
+  // 끝난 단계는 창만 연다(AI는 '나누기'·'슬라이드 만들기'를 눌러야 다시 부른다). 받아 둔 결과가 있어도 다시 부르지 않는다
+  if (f === 'tidy' || f === 'deck') { openAi(f); if (!done && aiRes?.tab !== f) aiStart(); }
+  else if (f === 'qa' || f === 'ans') { $('tabs').querySelector('[data-tab="qa"]').click(); if (f === 'qa' && !done && !genCtl) $('gen').click(); }  // 만드는 중에 누르면 멈추지 않는다
+};
 function renderDraft() {
+  updFlow();
   const box = $('qList'), f = plain($('qFind').value), groups = new Map(CATS.map(c => [c, []]));
   draft.forEach((it, i) => { if (!f || plain([it.q, ...it.alts].join(' ')).includes(f)) groups.get(CATS.includes(it.cat) ? it.cat : '기타').push(i); });
   $('qCount').textContent = draft.filter(q => q.q.trim()).length;
@@ -2530,7 +2548,7 @@ function qItem(i) {
   d.ontoggle = () => { d.open ? qOpen.add(it.id) : qOpen.delete(it.id); };
   const keys = mk('span', '', 'qk');
   keys.append(...(it.keys || []).filter(k => k.trim()).slice(0, 3).map(k => mk('span', k.trim())));
-  sm.append(qt, keys, ...(it.check ? [mk('span', '직접 확인', 'qb warn')] : []), ...(it.slide ? [mk('span', `슬라이드 ${it.slide}`, 'qb')] : []), ...(imgs.has(it.id) ? [mk('span', '그림', 'qb')] : []));
+  sm.append(qt, keys, ...(it.check ? [mk('span', '직접 확인', 'qb warn')] : []), ...(it.card ? [mk('span', '답 슬라이드', 'qb')] : []), ...(it.slide ? [mk('span', `슬라이드 ${it.slide}`, 'qb')] : []), ...(imgs.has(it.id) ? [mk('span', '그림', 'qb')] : []));
   const set = (f, redraw) => v => { f(v); touched(it); if (redraw) renderDraft(); else qt.textContent = it.q || '새 질문'; };
   const cat = document.createElement('select'), cl = mk('label', '분류 ', 'small');
   cat.append(...CATS.map(c => new Option(c, c, false, c === (it.cat || '기타'))));
@@ -2542,15 +2560,17 @@ function qItem(i) {
   chk.append(cb, ' 직접 확인');
   const del = mk('button', '삭제'); del.setAttribute('aria-label', `${it.q || '새 질문'} 삭제`);
   del.onclick = () => { draft.splice(i, 1); touched(); if (imgs.delete(it.id)) media('readwrite', st => st.delete(`${lib.cur}:img:${it.id}`)).catch(() => {}); renderDraft(); $('addQ').focus(); };
-  const row = mk('div', '', 'row'), src = mk('p', '근거: ' + it.source, 'small');
+  const row = mk('div', '', 'row'), src = mk('p', '근거: ' + it.source, 'small'), web = mk('p', '', 'small');
   src.hidden = !it.source;
+  if (it.card?.ev?.length) web.append('웹 근거(원문을 열어 확인해 주세요): ', ...it.card.ev.flatMap((e, j) => [...(j ? [' · '] : []), evLink(e)]));
+  web.hidden = !web.childNodes.length;
   row.append(chk, mk('span', '', 'grow'), del);
   body.append(
     field('input', '질문', it.q, set(v => { it.q = v; })),
     field('textarea', '바꿔 묻는 말 (한 줄에 하나)', it.alts.join('\n'), set(v => { it.alts = v.split('\n'); })),
     field('textarea', '답 (한 줄에 하나)', it.answer.join('\n'), set(v => { it.answer = v.split('\n'); })),
     field('input', '핵심 키워드 (쉼표로 나눠 2~3개, 답 카드 맨 위에 보여요)', (it.keys || []).join(', '), set(v => { it.keys = v.split(/[,，]/); })),
-    cl, ...qMat(it, set), src, row,
+    cl, ...qMat(it, set), src, web, row,
   );
   d.append(sm, body);
   return d;
@@ -2563,7 +2583,7 @@ function takePack(p, how, keep = draft.filter(q => q.mine)) {
   draft = [...keep, ...fresh];
   touched(); renderDraft();
   const n = fresh.filter(q => q.check).length;
-  prepMsg(`${how} 질문 ${fresh.length}개를 넣었어요.` + (keep.length && how !== '더 만든' ? ` 직접 고친 질문 ${keep.length}개는 그대로 뒀어요.` : '') + (n ? ` '직접 확인'이 붙은 ${n}개는 자료에 근거가 없으니 확인해 주세요.` : ''));
+  prepMsg(`${how} 질문 ${fresh.length}개를 넣었어요.` + (keep.length && how !== '더 만든' ? ` 직접 고친 질문 ${keep.length}개는 그대로 뒀어요.` : '') + (n ? ` '직접 확인'이 붙은 ${n}개는 자료에 없거나 웹에서 찾은 근거라서 원문을 확인해 주세요.` : ''));
 }
 
 
@@ -2602,6 +2622,7 @@ async function keepSlides(file, kind, slides) {
 }
 // [Q&A] 탭 위 자료 줄
 function showMat() {
+  updFlow();
   $('qaMatT').textContent = slideRec ? `발표 자료: ${slideRec.name} · ${slideRec.slides.length}장. 답마다 맞는 슬라이드를 붙여요.` : '발표 자료(PPTX·PDF)를 올리면 답에 맞는 슬라이드를 붙여요. 그림은 질문마다 붙일 수 있어요.';
   $('qaMatBtn').textContent = slideRec ? '자료 바꾸기' : '발표 자료 올리기';
   // 문단 카드의 '슬라이드 N' 칩은 장수만 본다. 편집 화면이 아니면 돌아올 때(setMode) 그리고, 글 치는 중이면 카드를 닫을 때 그린다
@@ -2609,6 +2630,9 @@ function showMat() {
   if (n !== showMat.n && editing() && !$('cList').contains(document.activeElement)) { showMat.n = n; renderCards(); }
 }
 $('qaMatBtn').onclick = () => $('qaFile').click();
+// 웹에서 근거 찾기: 켜 두면 질문을 만들 때마다 AI가 대본 내용으로 웹을 검색한다(검색어에 대본 내용이 들어간다). 고른 것은 이 기기에 남긴다
+$('webOn').checked = store.get('ls.webOn') !== '0';
+$('webOn').onchange = () => store.set('ls.webOn', $('webOn').checked ? '1' : '0');
 $('qaFile').onchange = async e => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -2659,6 +2683,13 @@ function qMat(it, set) {
   }
   return out;
 }
+// 답 슬라이드(근거가 있는 답만): 결론 한 줄, 모양(숫자·비교·흐름·인용)대로 칸, 맨 아래 출처(웹 자료는 원문 링크)
+const evLink = e => { const t = e.t + (e.a ? ` (${e.a})` : ''); if (!e.u) return t; const a = mk('a', t); a.href = e.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = e.x; return a; };
+function cardSlide(q) {
+  const c = q.card, box = $('cardSlide');
+  box.hidden = $('cardSay').hidden = !c;
+  box.innerHTML = c ? slideHTML({ ...c, kicker: `${q.cat ? q.cat + ' · ' : ''}Q. ${q.q}`, head: c.head || q.q, fl: c.ev?.length ? '출처: ' : '근거: 대본과 참고 자료', foot: (c.ev || []).map(e => ({ t: e.t + (e.a ? ` (${e.a})` : ''), u: e.u })) }) : '';  // slideHTML이 글을 이스케이프한다
+}
 // 답 카드의 부가자료: 붙인 그림이 먼저, 없으면 고른 슬라이드(쪽 그림이 있으면 그림, 없으면 제목과 글)
 async function cardMat(q) {
   const box = $('cardMat'), my = ++matSeq, id = lib.cur, sl = q.slide && slideRec?.slides[q.slide - 1], mine = imgs.has(q.id);
@@ -2685,13 +2716,21 @@ async function genQs(more) {
   if (!inf.script) return prepMsg('먼저 [대본]에 대본을 써 주세요.');
   if (more) inf.n = 5;
   genCtl = new AbortController(); renderDraft();
-  prepMsg('AI가 질문을 만드는 중이에요…', true);
+  let webFail = false;
   try {
+    // 웹 조사(켰을 때): 실패해도 질문은 대본으로 만든다
+    if ($('webOn').checked) {
+      prepMsg('AI가 웹에서 근거를 찾는 중이에요…', true);
+      try { inf.web = await research(inf, { signal: genCtl.signal, onProgress: x => prepMsg(`웹에서 근거를 찾는 중… 검색 ${x.searches}번 · 자료 ${x.found}건`, true) }); }
+      catch (e) { if (e.name === 'AbortError') throw e; webFail = true; console.warn('웹 조사 실패', e); }
+    }
+    prepMsg('AI가 질문을 만드는 중이에요…', true);
     const p = await generatePack(inf, {
       signal: genCtl.signal,
       onProgress: x => prepMsg(x.chars ? `AI가 쓰는 중… 질문 ${x.questions}개` : 'AI가 생각하는 중…', true),
     });
     takePack(p, more ? '더 만든' : 'AI가 만든', more ? draft : undefined);
+    if (webFail) tell('웹 조사는 하지 못해서 대본과 참고 자료로만 만들었어요.');
   } catch (e) {
     prepMsg(e.name === 'AbortError' ? '멈췄어요.' : e.message, e.name === 'AbortError');  // 다른 발표로 가서 멈춘 것까지 토스트로 알리지 않는다
   } finally {
@@ -2969,7 +3008,7 @@ function openDemo() {
   tell('받아 둔 예시 대본을 열었어요. 새로 받으려면 이 발표를 지우고 다시 눌러 주세요.');
   return true;
 }
-$('hSample').onclick = $('eSample').onclick = () => openDemo() || fetch('sample.livescript.json?v=30').then(r => { if (!r.ok) throw new Error(); return r.text(); })
+$('hSample').onclick = $('eSample').onclick = () => openDemo() || fetch('sample.livescript.json?v=31').then(r => { if (!r.ok) throw new Error(); return r.text(); })
   .then(t => importScript(t, 'sample.livescript.json', true)).catch(() => tell('예시 대본을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
 $('ePaste').onclick = () => { document.body.classList.add('pasting'); showEmpty(); $('text').focus(); };
 // 빈 대본이면 '새 발표 만들기' 화면을 보인다. '직접 붙여넣기'를 누르면 그 자리에 붙여넣을 칸(#text)이 열린다
@@ -3021,6 +3060,7 @@ function renderCards() {
   document.body.classList.toggle('cards', on);
   $('cards').hidden = !on;
   if (!on) { cardAt = -1; cardNew = false; return; }
+  updFlow();
   const ps = paraSpans(text), ss = sentSpans(text), ms = new Set(must()), hard = new Map(hardList().map(h => [h.k, h]));
   const pp = loadPrep(), fit = pp?.paras.length === ps.length ? pp : null, why = new Map((pp?.keys ?? []).map(k => [k.t, k]));  // 역할 칩, 꼭 말할 문장의 까닭
   const sn = slidesOf(text, ps);
@@ -3431,7 +3471,7 @@ function showDiff(box, a, b, d = diff(a, b)) {
 // job = { tab, prompt: { system, user, text }, schema?, done(받은 글) }. API로 부른다.
 let aiTab = 'gen', aiCtl = null, aiRes = null, aiSel = null;
 const aiMsg = t => { $('aiMsg').textContent = t; };
-const GO = { gen: 'AI로 쓰기', edit: 'AI로 고치기', prep: '점검하기' }, AI_TITLE = { gen: '대본 만들기', edit: 'AI로 고치기', prep: 'AI 점검' };
+const GO = { gen: 'AI로 쓰기', edit: 'AI로 고치기', prep: '점검하기', tidy: '나누기', deck: '슬라이드 만들기' }, AI_TITLE = { gen: '대본 만들기', edit: 'AI로 고치기', prep: 'AI 점검', tidy: '슬라이드로 나누기', deck: '슬라이드 만들기' };
 
 function openAi(tab = aiTab) {
   // 편집창에서 고른 글이 있으면 그 문단만 고칠 수 있다
@@ -3448,6 +3488,8 @@ function setPane(t) {
   for (const p of document.querySelectorAll('#ai [data-pane]')) p.hidden = p.dataset.pane !== t;
   $('aiGo').textContent = aiCtl ? '멈추기' : GO[t];
   $('aiResBox').hidden = $('aiApply').hidden = aiRes?.tab !== t;  // 결과는 만든 탭에서만 (새로 쓴 초안을 '고치기'에서 적용하지 않게)
+  if (t === 'deck') $('aiResBox').hidden = true;
+  $('deckBox').hidden = !(t === 'deck' && aiRes?.tab === 'deck');
   $('aiOut').hidden = true;
   if (t === 'prep') updPrepState();
   if (t === 'edit') {
@@ -3522,6 +3564,23 @@ function jobFor(tab) {
     return { tab, prompt: scriptPrompt(i), done: t => showRes({ tab, text: cleanScript(t), base: text, range: null, src: 'AI 초안', check: true }) };
   }
   need(text.trim(), '먼저 대본을 쓰거나 붙여넣으세요.');
+  // 대본 정리: AI는 슬라이드가 시작하는 문장 번호와 제목만 고르고, 문장은 글자 그대로 옮긴다
+  if (tab === 'tidy') {
+    const list = bodySents(text);
+    need(list.length >= 3, '문장이 너무 적어서 나눌 게 없어요.');
+    const n = Math.max(2, Math.min(15, Math.round(spoken(text) / rate() / 45)));  // 한 장에 약 45초
+    return { tab, schema: TIDY_SCHEMA, prompt: tidyPrompt(list.map(x => x.s), n), done: t => showRes({ tab, text: splitScript(text, parseTidy(t)), base: text, range: null, src: '슬라이드로 나누기' }) };
+  }
+  // 슬라이드 만들기: 나눈 대본의 문단(슬라이드)마다 한 장
+  if (tab === 'deck') {
+    const ps = paraSpans(text), secs = ps.map(([a, b]) => { const t = text.slice(a, b), h = slideHead(t); return { title: h?.title || titleOf(t), text: h ? t.split('\n').slice(1).join('\n').trim() : t }; });
+    const hs = ps.map(([a, b]) => slideHead(text.slice(a, b))).filter(Boolean);
+    need(hs.length >= 2, "먼저 '슬라이드로 나누기'로 대본을 슬라이드 단위로 나눠 주세요.");
+    need(!hs.some(h => h.no), "머리 줄에 슬라이드 번호('3슬라이드')가 있으면 순서가 어긋날 수 있어요. '슬라이드로 나누기'를 먼저 해 주세요.");  // slidesOf는 번호를 먼저 따른다. 만든 슬라이드는 문단 차례
+    need(secs.length <= 30, '슬라이드가 30장이 넘어요. 대본을 줄이거나 나눔을 줄여 주세요.');
+    const g = k => gInfo(k).value.trim(), info = { topic: g('topic'), audience: g('audience'), refs: g('refs') };
+    return { tab, schema: DECK_SCHEMA, prompt: deckPrompt({ ...info, secs }), done: t => showDeck({ text, deck: parseDeck(t, secs, info) }) };
+  }
   if (tab === 'edit') {
     const instr = $('instr').value.trim(), range = $('onlySel').checked && !$('onlySelBox').hidden ? aiSel : null;
     need(instr, '어떻게 고칠지 적어 주세요.');
@@ -3683,7 +3742,7 @@ async function run(job) {
   $('aiGo').textContent = '멈추기';
   if (job.tab === 'prep') updPrepState();  // '점검하는 중'
   $('aiShorter').disabled = $('aiLonger').disabled = $('aiApply').disabled = true;
-  const out = $('aiOut'), live = job.tab !== 'prep';
+  const out = $('aiOut'), live = !['prep', 'tidy', 'deck'].includes(job.tab);  // JSON으로 받는 일은 미리보기를 띄우지 않는다
   let frame = 0, last = '';
   out.value = ''; out.hidden = !live;
   $('aiMsg').scrollIntoView({ block: 'nearest' });  // 휴대폰에서는 입력칸 아래라 안 보인다
@@ -3709,6 +3768,33 @@ async function run(job) {
     if (job.tab === 'prep') updPrepState();
     $('aiShorter').disabled = $('aiLonger').disabled = $('aiApply').disabled = false;
   }
+}
+
+// 만든 슬라이드 미리보기. '적용'을 누르면 이 대본의 발표 자료가 된다(올린 PDF처럼, 쪽 그림은 SVG)
+function showDeck(r) {
+  aiRes = { tab: 'deck', ...r };
+  setPane('deck');
+  $('deckGrid').replaceChildren(...r.deck.map(s => { const d = mk('div', '', 'slw'); d.innerHTML = slideHTML(s); return d; }));  // slideHTML이 글을 이스케이프한다
+  $('aiApply').hidden = false;
+  const fb = r.deck.filter(s => s.fb).length;
+  aiMsg(`슬라이드 ${r.deck.length}장을 만들었어요. 확인하고 '적용'을 누르면 이 발표의 발표 자료가 돼요.` + (slideRec ? ` 지금 자료(${slideRec.name})는 바뀌어요.` : '') + (fb ? ` 대본에 없는 숫자가 나왔거나 칸이 모자란 ${fb}장은 제목만 넣었어요.` : ''));
+}
+async function saveDeck(r) {
+  if ($('text').value !== r.text) return aiMsg('그사이 대본이 바뀌었어요. 슬라이드를 다시 만들어 주세요.');
+  const id = lib.cur, name = 'AI 슬라이드', slides = r.deck.map((s, i) => ({ n: i + 1, title: s.head, body: [s.sub, ...s.items.map(x => `${x.k} ${x.v}`)].filter(Boolean).join(' · '), card: s }));
+  try {
+    await mediaDel(`${id}:thumb:`);
+    await mediaPut(`${id}:slides`, { kind: 'ai', name, slides });
+    for (const s of slides) await mediaPut(`${id}:thumb:${s.n}`, new Blob([slideSvg(s.card)], { type: 'image/svg+xml' }));
+  } catch { return aiMsg('슬라이드를 이 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.'); }
+  for (const k of [...murls.keys()]) if (k.startsWith(`${id}:thumb:`)) dropUrl(k);
+  if (lib.cur !== id) return;
+  slideRec = { kind: 'ai', name, slides, thumbs: new Set(slides.map(s => s.n)) };
+  store.del(sk('paraSlide'));  // 예전 자료로 직접 고른 쪽은 새 슬라이드와 맞지 않는다. 문단 차례 = 슬라이드 차례
+  pinfo.outline = outlineLines(slides); store.set(sk('qaInfo'), JSON.stringify(pinfo)); fillInfo();  // 질문 만들기가 답마다 이 슬라이드를 고른다(PDF를 올릴 때와 같다)
+  aiRes = null; $('deckBox').hidden = $('aiApply').hidden = true;
+  showMat(); renderCards();
+  aiMsg("발표 자료로 넣었어요. 다음은 Q&A 탭의 '질문 만들기'예요. 근거가 있는 답은 같은 모양의 답 슬라이드로 나와요.");
 }
 
 // 결과: r = { tab: 만든 탭, text: 받은 글, base: 보낼 때 대본, range: 고친 문단 [시작, 끝] 또는 null, src, check: 길이 확인 }
@@ -3749,6 +3835,7 @@ for (const [id, longer] of [['aiShorter', false], ['aiLonger', true]])
 $('aiApply').onclick = () => {
   const r = aiRes;
   if (!r) return;
+  if (r.tab === 'deck') return saveDeck(r);
   if ($('text').value !== r.shown) {
     try { showRes(r); } catch (e) { return aiMsg(e.message); }
     return aiMsg("대본이 바뀌어서 비교를 다시 했어요. 확인하고 다시 '적용'을 누르세요.");

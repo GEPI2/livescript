@@ -264,6 +264,7 @@ t('질문: 질문 만들기 한 번으로 분류된 목록이 생기고, 다시 
   const sent = [];
   await mockAi(p, b => { sent.push(b.messages[0].content); return pack(sent.length === 1 ? 3 : 2, ['', '첫', '둘째', '셋째'][sent.length]); });
   await p.click('[data-tab="qa"]'); await p.waitForSelector('#qList .qitem');
+  await p.uncheck('#webOn');
   assert.equal(await p.textContent('#gen'), '질문 다시 만들기');
   await p.click('#gen'); await p.waitForFunction(() => /질문 3개를 넣었어요/.test(document.getElementById('prepMsg').textContent));
   assert.equal(await p.locator('#qList .qitem').count(), 3, '예시 질문 8개 대신 새 질문 3개');
@@ -277,6 +278,103 @@ t('질문: 질문 만들기 한 번으로 분류된 목록이 생기고, 다시 
   assert.equal(await p.locator('#qList .qitem').count(), 5);
   assert.ok(sent[2].includes('<이미있는질문>\n- 내가 고친 질문'), '있는 질문과 겹치지 않게');
   assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('ls.pack.'))))).questions.length, 5, '바로 저장');
+  assert.deepEqual(p.errors, []);
+});
+
+t('질문: 웹에서 근거를 찾아 만들면 답 카드에 슬라이드와 원문 링크가 나오고, 자료에 없는 숫자의 슬라이드는 버린다', async () => {
+  const p = await page(browser); await open(p); await sample(p); await noAuto(p);
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
+  const ev = a => a.map(e => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
+  const cite = { type: 'web_search_result_location', url: 'https://news.example/1', title: '발표 연습 앱 조사', cited_text: '응답자의 62%가 발표 전 연습한다', encrypted_index: 'e' };
+  const web = ev([{ type: 'message_start', message: { id: 'm', content: [] } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'server_tool_use', id: 's', name: 'web_search', input: {} } },
+    { type: 'content_block_start', index: 1, content_block: { type: 'web_search_tool_result', tool_use_id: 's', content: [{ type: 'web_search_result', url: cite.url, title: cite.title, page_age: '2026년 11월 3일', encrypted_content: 'x' }] } },
+    { type: 'content_block_start', index: 2, content_block: { type: 'text', text: '', citations: [cite] } },
+    { type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: '62%가 연습해요.' } },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn' } }, { type: 'message_stop' }]);
+  const q = (id, q, card) => ({ id, q, alts: [], answer: ['답'], keys: ['키'], source: '', check: false, cat: '근거·숫자', slide: 0, card });
+  const pack = { version: 1, questions: [
+    q('q1', '정말 다들 연습하나요', { kind: 'stat', head: '10명 중 6명은 미리 연습해요', items: [{ k: '발표 전 연습', v: '62%' }], src: [1] }),
+    q('q2', '정확도는요', { kind: 'stat', head: '정확해요', items: [{ k: '정확도', v: '99.9%' }], src: [] }),
+  ] };
+  const body = JSON.stringify(pack).replace('10명 중 6명', '열 명 중 여섯');  // 자료에 없는 숫자(10, 6)는 쓰지 않는다
+  const sent = [];
+  await p.route(AI, r => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const b = JSON.parse(r.request().postData()); sent.push(b);
+    return r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: b.tools ? web : ev([{ type: 'message_start', message: { id: 'm', content: [] } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: body } },
+      { type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 9 } }, { type: 'message_stop' }]) });
+  });
+  await p.click('[data-tab="qa"]'); await p.waitForSelector('#qList .qitem');
+  assert.equal(await p.isChecked('#webOn'), true, '처음엔 켜져 있다');
+  await p.click('#gen'); await p.waitForFunction(() => /질문 2개를 넣었어요/.test(document.getElementById('prepMsg').textContent));
+  assert.deepEqual(sent.map(b => !!b.tools), [true, false], '웹 조사 다음에 질문 만들기');
+  assert.deepEqual(sent[0].tools, [{ type: 'web_search_20260209', name: 'web_search', max_uses: 5 }]);
+  const u = sent[1].messages[0].content;
+  assert.ok(u.includes('<웹자료>') && u.includes('[1] 발표 연습 앱 조사') && !u.includes('news.example'), '웹자료는 번호와 구절만, 주소는 보내지 않는다');
+  const it = p.locator('#qList .qitem', { hasText: '정말 다들 연습하나요' });
+  assert.deepEqual(await it.locator('.qb').allTextContents(), ['직접 확인', '답 슬라이드']);
+  await it.locator('summary').click();
+  assert.equal(await it.locator('a[href="https://news.example/1"]').getAttribute('rel'), 'noopener noreferrer');
+  assert.equal(await p.locator('#qList .qitem', { hasText: '정확도는요' }).locator('.qb', { hasText: '답 슬라이드' }).count(), 0, '자료에 없는 숫자');
+  await present(p);
+  await askQ(p, '정말 다들 연습하나요');
+  assert.equal(await p.textContent('#cardSlide h2'), '열 명 중 여섯은 미리 연습해요');
+  assert.equal(await p.textContent('#cardSlide .sk'), '근거·숫자 · Q. 정말 다들 연습하나요');
+  assert.equal(await p.textContent('#cardSlide .k-stat .c b'), '62%');
+  assert.match(await p.textContent('#cardSlide .sf'), /^출처: 발표 연습 앱 조사 \(2026년 11월 3일\)$/);
+  assert.equal(await p.getAttribute('#cardSlide .sf a', 'href'), 'https://news.example/1');
+  assert.equal(await p.locator('#cardSay').isVisible(), true);
+  await p.screenshot({ path: OUT + '/qa-slide.png' });
+  await askQ(p, '정확도는요');
+  assert.equal(await p.locator('#cardSlide').isHidden(), true, '슬라이드 없는 답은 글 카드만');
+  assert.deepEqual(p.errors, []);
+});
+
+t('만들기 순서: 슬라이드로 나누기 → 슬라이드 만들기 → 발표 자료가 되고, 문장은 그대로 남는다', async () => {
+  const p = await page(browser); await open(p); await sample(p); await noAuto(p);
+  const before = await p.inputValue('#text'), sent = [];
+  await mockAi(p, b => {
+    sent.push(b);
+    if (b.messages[0].content.includes('<문장>')) {
+      const n = (b.messages[0].content.match(/^\[\d+\]/mg) || []).length;
+      return { sections: [{ at: 0, title: '인사' }, { at: Math.floor(n / 3), title: '문제와 해결' }, { at: Math.floor(n * 2 / 3), title: '정리.' }] };
+    }
+    return { slides: [
+      { n: 1, kind: 'cover', head: '말랑 소개', sub: '목소리로 따라가는 대본', items: [] },
+      { n: 2, kind: 'compare', head: '손으로 넘기지 않아요', sub: '', items: [{ k: '보통 프롬프터', v: '정해진 속도로 흘러가요' }, { k: '말랑', v: '목소리를 따라가요' }] },
+      { n: 3, kind: 'stat', head: '판정은 777ms', sub: '', items: [{ k: '판정', v: '777ms' }] },
+    ] };
+  });
+  assert.equal(await p.locator('#flow button.ok').count(), 1, '대본만 있다');
+  assert.equal(await p.getAttribute('#flow button.next', 'data-f'), 'tidy');
+  await p.click('#flow [data-f="tidy"]');
+  await p.waitForSelector('#aiApply:not([hidden])');
+  await p.click('#aiApply'); await p.waitForTimeout(300);
+  const after = await p.inputValue('#text');
+  assert.match(after, /^1\. 인사\n/); assert.ok(after.includes('\n\n2. 문제와 해결\n') && after.includes('\n\n3. 정리\n'), '마침표는 뺀 제목');
+  const words = t => t.replace(/^\d+\. .*$/mg, '').replace(/\s+/g, '');
+  assert.equal(words(after), words(before), '문장은 글자 하나 바뀌지 않는다');
+  assert.equal(await p.locator('#cList .pc').count(), 3, '슬라이드 3장 = 문단 3개');
+  await p.click('#aiClose');
+  assert.equal(await p.getAttribute('#flow button.next', 'data-f'), 'deck');
+  await p.click('#flow [data-f="deck"]');
+  await p.waitForSelector('#deckGrid .sl');
+  assert.ok(sent.at(-1).messages[0].content.includes('[슬라이드 2] 문제와 해결'), '나눈 슬라이드를 보낸다');
+  assert.deepEqual(await p.locator('#deckGrid .sl').evaluateAll(a => a.map(e => e.className)), ['sl k-cover n0', 'sl k-compare n2', 'sl k-statement n0'], '대본에 없는 숫자(777ms)의 장은 제목만');
+  assert.match(await p.textContent('#aiMsg'), /3장을 만들었어요.*1장은 제목만/);
+  await p.screenshot({ path: OUT + '/deck-preview.png' });
+  await p.click('#aiApply');
+  await p.waitForFunction(() => /^발표 자료: AI 슬라이드 · 3장/.test(document.getElementById('qaMatT').textContent));
+  assert.equal(await p.getAttribute('#flow button.next', 'data-f'), 'qa');
+  assert.deepEqual(await p.locator('#cList .pslide').allTextContents(), ['슬라이드 1', '슬라이드 2', '슬라이드 3']);
+  const outline = await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('ls.qaInfo.')))).outline);
+  assert.equal(outline.split('\n').length, 3, '질문 만들기에 보낼 슬라이드 개요도 새 슬라이드로');
+  await p.click('#aiClose'); await p.click('#flow [data-f="deck"]'); await p.waitForTimeout(300);
+  assert.equal(await p.locator('#ai[open]').count(), 1, '창은 열린다');
+  assert.equal(sent.length, 2, '끝난 단계를 누르면 창만 연다(AI를 다시 부르지 않는다)');
+  assert.equal((await mediaKeys(p)).filter(k => /:thumb:\d+$/.test(k)).length, 3, '쪽 그림 3장');
   assert.deepEqual(p.errors, []);
 });
 

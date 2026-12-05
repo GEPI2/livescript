@@ -213,6 +213,49 @@ export const headOf = t => t.replace(/\s+/g, ' ').trim().slice(0, 20);
 export const cleanParaSlide = v => v && typeof v === 'object' && !Array.isArray(v)
   ? Object.fromEntries(Object.entries(v).filter(([k, n]) => k && k.length <= 20 && Number.isInteger(n) && n > 0).slice(0, 300)) : {};
 
+// ---- 대본 정리: 슬라이드 단위로 나누기 ----
+// 본문 문장 [{ pi: 문단 번호, s: 문장, nl: 원문에서 줄 맨 앞에 있었다 }]. 슬라이드 머리 줄만 뺀다(나눌 때 새 머리 줄로 바꾼다):
+// '# 제목'·'3슬라이드' 같은 줄은 늘, '3. 제목' 같은 번호 줄은 빈 줄(또는 글 처음) 다음에 오고 다음 줄이 본문일 때만. 번호 목록('1) 비용' 줄이 이어진 것)은 본문으로 남는다
+export function bodySents(text) {
+  const t = text.normalize('NFC'), out = [];
+  sentSpans(t).forEach((p, pi) => {
+    const a0 = p[0][0], line = t.slice(a0).split('\n', 1)[0], next = t.slice(a0 + line.length).split('\n').find(x => x.trim());  // 다음 줄은 문단 밖까지 본다
+    const head = headLine(line) && (!NUMHEAD.test(line) || (/(^|\n[^\S\n]*\n)[^\S\n]*$/.test(t.slice(0, a0)) && next != null && !headLine(next)));
+    const end = head ? a0 + line.length : -1;
+    p.forEach(([a, b]) => { if (b > end) out.push({ pi, s: t.slice(a, b), nl: /(^|\n)[^\S\n]*$/.test(t.slice(Math.max(0, a - 40), a)) }); });
+  });
+  return out;
+}
+// AI가 고른 { at: 슬라이드가 시작하는 문장 번호, title }로 '1. 제목' 머리 줄을 넣는다. 문장은 글자 그대로, 순서대로 모두 남는다.
+// 슬라이드 사이는 빈 줄, 원문에서 줄이 바뀐 곳은 줄바꿈. 본문 줄이 머리 줄처럼 읽히면('1) 비용') 앞 줄에 이어 붙이고, 본문이 그런 줄 하나뿐인 슬라이드는 앞 슬라이드에 합친다.
+// 다 만든 뒤 문장이 하나라도 달라졌거나 슬라이드 수가 다르면 내놓지 않는다(throw)
+const tidyTitle = x => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, 24).replace(/[.!?…。,，"'”’\s]+$/, '').trim() || '슬라이드';
+const squash = l => l.map(x => x.s).join('').replace(/\s+/g, '');
+function bodyLines(part) {
+  const ls = [];
+  part.forEach((y, j) => { if (j && (y.nl || y.pi !== part[j - 1].pi)) ls.push(y.s); else if (j) ls[ls.length - 1] += ' ' + y.s; else ls.push(y.s); });
+  for (let k = ls.length - 1; k > 0; k--) if (headLine(ls[k])) ls.splice(k - 1, 2, ls[k - 1] + ' ' + ls[k]);
+  while (ls.length > 1 && headLine(ls[0])) ls.splice(0, 2, ls[0] + ' ' + ls[1]);
+  return headLine(ls[0]) ? null : ls;
+}
+export function splitScript(text, secs) {
+  const list = bodySents(text), ok = (Array.isArray(secs) ? secs : []).filter(x => Number.isInteger(x?.at) && x.at >= 0 && x.at < list.length);
+  if (!list.length) return text;
+  const cut = [...new Map(ok.map(x => [x.at, x])).values()].sort((a, b) => a.at - b.at);
+  if (cut[0]?.at !== 0) cut.unshift({ at: 0, title: ok[0]?.title || '시작' });
+  let bodies;
+  for (;;) {
+    bodies = cut.map((x, k) => bodyLines(list.slice(x.at, cut[k + 1]?.at ?? list.length)));
+    const bad = bodies.findIndex(b => !b);
+    if (bad < 0) break;
+    if (cut.length === 1) throw new Error('대본이 너무 짧아서 슬라이드로 나눌 수 없어요.');
+    cut.splice(bad || 1, 1);  // 머리 줄처럼 읽히는 줄 하나뿐인 슬라이드는 앞 슬라이드에 합친다(첫 슬라이드면 다음 슬라이드를 합친다)
+  }
+  const out = cut.map((x, k) => `${k + 1}. ${tidyTitle(x.title)}\n` + bodies[k].join('\n')).join('\n\n');
+  if (squash(bodySents(out)) !== squash(list) || (cut.length > 1 && paraSpans(out).length !== cut.length)) throw new Error('나누다가 문장이 달라질 수 있어서 멈췄어요. 대본을 그대로 두었어요.');
+  return out;
+}
+
 // ---- 대본 파일 (발표용 휴대폰으로 옮기기) ----
 // 앱이 내보낸 파일 { app: 'livescript', kind: 'script', name, text, target, info, pack, prep }이나 글 파일(.txt)을 읽는다. 파일은 믿지 않는다.
 // 반환 { name, text, target, info, pack, prep }. pack은 앱이 qa.js cleanPack으로 검사하고, prep은 모양만 맞춘다(앱 loadPrep이 읽을 때마다 검사).
@@ -393,6 +436,29 @@ if (import.meta.main ?? (typeof process === 'object' && process.argv[1]?.endsWit
 
   // 모든 ?v= 파일이 sw.js의 미리 받기 목록에 같은 버전으로 있어야 오프라인에서 열린다
   const fs = await import('node:fs'), dir = new URL('.', import.meta.url), src = f => fs.readFileSync(new URL(f, dir), 'utf8');
+  {  // 대본 정리: 문장은 그대로, 머리 줄만 새로
+    const t = '# 옛 제목\n안녕하세요. 오늘은 말랑을 소개합니다.\n\n문제는 대본을 놓치는 것입니다. 1) 비용\n\n해결은 목소리로 따라가기입니다.';
+    const b = bodySents(t);
+    assert.deepEqual(b.map(x => x.s), ['안녕하세요.', '오늘은 말랑을 소개합니다.', '문제는 대본을 놓치는 것입니다.', '1) 비용', '해결은 목소리로 따라가기입니다.'], '옛 머리 줄만 빠진다');
+    const out = splitScript(t, [{ at: 2, title: '문제.' }, { at: 0, title: '인사' }, { at: 2, title: '겹침' }, { at: 99, title: 'x' }, { at: 4, title: '해결' }]);
+    assert.equal(out, '1. 인사\n안녕하세요. 오늘은 말랑을 소개합니다.\n\n2. 겹침\n문제는 대본을 놓치는 것입니다. 1) 비용\n\n3. 해결\n해결은 목소리로 따라가기입니다.');
+    assert.deepEqual(paraSpans(out).map(([a, b]) => slideHead(out.slice(a, b)).title), ['인사', '겹침', '해결'], '앱이 슬라이드 머리 줄로 읽는다');
+    assert.deepEqual(bodySents(out).map(x => x.s), b.map(x => x.s), '다시 나눠도 문장은 같다');
+    assert.ok(splitScript(t, [{ at: 3, title: '둘째' }]).startsWith('1. 둘째\n안녕하세요.'), '0번이 없으면 처음부터');
+    // 번호 목록은 지우지 않는다(줄도 지킨다)
+    const L = '문제는 세 가지입니다.\n1) 비용\n2) 시간\n3) 품질\n\n해결은 목소리로 따라가기입니다. 정말 쉽습니다.';
+    assert.deepEqual(bodySents(L).map(x => x.s), ['문제는 세 가지입니다.', '1) 비용', '2) 시간', '3) 품질', '해결은 목소리로 따라가기입니다.', '정말 쉽습니다.']);
+    const lo = splitScript(L, [{ at: 0, title: '문제' }, { at: 4, title: '해결' }]);
+    assert.equal(lo, '1. 문제\n문제는 세 가지입니다. 1) 비용 2) 시간 3) 품질\n\n2. 해결\n해결은 목소리로 따라가기입니다. 정말 쉽습니다.', '머리 줄처럼 읽히는 줄은 앞 줄에 붙인다');
+    assert.equal(bodySents('오늘은 세 가지입니다.\n1. 비용 절감\n2. 속도 향상\n이상입니다.').map(x => x.s).join(''), '오늘은 세 가지입니다.1.비용 절감2.속도 향상이상입니다.', '번호 목록 줄이 다 남는다');
+    // 머리 줄 하나뿐인 슬라이드는 합친다, 문단 안 줄바꿈은 지킨다
+    assert.equal(splitScript('안녕하세요.\n1. 비용 절감\n\n끝입니다.', [{ at: 0, title: '가' }, { at: 1, title: '나' }, { at: 3, title: '다' }]), '1. 가\n안녕하세요. 1. 비용 절감\n\n2. 다\n끝입니다.');
+    assert.equal(splitScript('목차\n- 비용\n- 속도\n\n본문입니다. 끝.', [{ at: 0, title: 'a' }, { at: 3, title: 'b' }]), '1. a\n목차\n- 비용\n- 속도\n\n2. b\n본문입니다. 끝.');
+    // 제목은 자른 뒤에 끝 문장 부호를 뺀다
+    assert.ok(splitScript('가. 나. 다.', [{ at: 0, title: 'Ｘ'.repeat(23) + ', 그리고' }]).startsWith('1. ' + 'Ｘ'.repeat(23) + '\n'));
+    assert.throws(() => splitScript('1) 비용', [{ at: 0, title: 'a' }]), /짧아서/);
+    assert.equal(splitScript('', []), '');
+  }
   const sw = src('sw.js'), Q = sw.match(/const Q = '(\?v=\d+)'/)[1];
   for (const f of fs.readdirSync(dir).filter(f => /\.js$|^index\.html$/.test(f)))
     for (const [, n, q] of src(f).matchAll(/([\w.-]+\.(?:js|json))(\?v=\d+)/g)) { assert.equal(q, Q, `${f}: ${n}${q}`); assert.ok(sw.includes(`'${n}'`), `sw.js SHELL에 없어요: ${n}`); }

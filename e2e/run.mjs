@@ -53,22 +53,15 @@ t('만들기: 글이 없는 파일은 알리고 개요를 건드리지 않는다
   assert.equal(await p.inputValue('[data-info="outline"]'), '');
   assert.equal(await p.locator('#upRow').isHidden(), true);
 });
-t('만들기: 듣는 사람·발표 시간 칩과 말투 세그먼트가 칸과 저장값을 바꾼다', async () => {
+t('만들기: 듣는 사람·발표 시간은 직접 적고 저장된다(칩·말투는 없다)', async () => {
   const p = await page(browser); await open(p);
-  await p.click('#audChips >> text=투자자');
-  assert.equal(await p.inputValue('#aud'), '투자자');
-  assert.equal(await p.getAttribute('#audChips button:first-child', 'aria-pressed'), 'true');
-  await p.click('#minChips >> text=5분');
-  assert.equal(await p.inputValue('#gMin'), '5');
-  assert.equal(await p.getAttribute('#minChips [data-m="5"]', 'aria-pressed'), 'true');
-  assert.equal(await p.inputValue('#target', { timeout: 1000 }).catch(() => '5'), '5');
-  await p.click('#toneSeg >> text=해요체');
-  assert.equal(await p.inputValue('#toneSel'), '해요체');
-  assert.equal(await p.getAttribute('#toneSeg [data-t="해요체"]', 'aria-pressed'), 'true');
+  assert.equal(await p.locator('#audChips, #minChips, #toneSeg').count(), 0);
+  await p.fill('#aud', '투자자'); await p.locator('#aud').dispatchEvent('change');
+  await p.fill('#gMin', '5'); await p.locator('#gMin').dispatchEvent('change');
   // 새로 열어도 저장돼 있다
   await open(p);
   assert.equal(await p.inputValue('#aud'), '투자자');
-  assert.equal(await p.getAttribute('#toneSeg [data-t="해요체"]', 'aria-pressed'), 'true');
+  assert.equal(await p.inputValue('#gMin'), '5');
   await p.screenshot({ path: OUT + '/create-chips.png' });
   assert.deepEqual(p.errors, []);
 });
@@ -1106,6 +1099,36 @@ t('대본: [확인 필요]가 남으면 창에서 확인하러 가거나 바로 
   assert.deepEqual(p.errors, []);
 });
 
+t('대본: 번호 제목(\'3. 제목\')은 빈 줄이 없어도 머리 줄이다', async () => {
+  const p = await page(browser); await open(p);
+  await p.click('#ePaste');
+  await p.fill('#text', '3. 어느 축 · 어느 단계\n앞서 확인한 목적을 근거로.\n먼저 네 가지 축입니다.\n4. 공개된 성과\n결과는 압도적이었습니다.');
+  await p.waitForTimeout(400);
+  assert.deepEqual(await p.locator('#cList .pc .pn').allTextContents(), ['1 · 어느 축 · 어느 단계', '2 · 공개된 성과'], '빈 줄이 없어도 번호 제목마다 카드');
+  assert.deepEqual(p.errors, []);
+});
+t('대본: 줄마다 나눈 대본에서 문단을 비우거나 ×로 지워도 이웃 문단이 합쳐지지 않는다', async () => {
+  const p = await page(browser); await open(p);
+  await p.click('#ePaste');
+  await p.fill('#text', '가 문장입니다.\n나 문장입니다.\n다 문장입니다.\n라 문장입니다.');
+  await p.waitForTimeout(400);
+  const ta = p.locator('#cList .pc.on .pta');
+  await p.locator('#cList .pc').nth(1).click();
+  await ta.press('ControlOrMeta+a'); await ta.press('Backspace');
+  assert.equal(await textOf(p), '가 문장입니다.\n다 문장입니다.\n라 문장입니다.', '비우면 구분 줄까지 뗀다');
+  await ta.pressSequentially('새 문장.');
+  assert.equal(await textOf(p), '가 문장입니다.\n새 문장.\n다 문장입니다.\n라 문장입니다.', '다시 쓰면 구분을 되살린다');
+  await ta.press('ControlOrMeta+a'); await ta.press('Backspace'); await ta.press('Escape');
+  assert.equal(await p.locator('#cList .pc').count(), 3, '비우고 나가면 나머지는 줄마다 그대로');
+  p.once('dialog', d => d.accept());
+  await p.locator('#cList .pc').nth(0).locator('.pdel').click();
+  assert.equal(await textOf(p), '다 문장입니다.\n라 문장입니다.');
+  assert.equal(await p.locator('#cList .pc').count(), 2);
+  p.once('dialog', d => d.dismiss());
+  await p.locator('#cList .pc').nth(1).locator('.pdel').click();
+  assert.equal(await p.locator('#cList .pc').count(), 2, '취소하면 그대로');
+  assert.deepEqual(p.errors, []);
+});
 t('대본: 슬라이드 머리 줄이 있는 대본을 붙여넣으면 슬라이드마다 카드 하나, 제목은 머리 줄에서', async () => {
   const p = await page(browser); await open(p);
   await p.click('#ePaste');

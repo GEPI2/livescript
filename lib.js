@@ -95,7 +95,12 @@ function lcs(x, y, push) {
 // 3번 묶음: 번호 뒤 구분 기호(없을 수도 있다)
 const HEAD = /^[^\S\n]*(?:#{1,6}[ \t]+(?=\S)|(\d{1,3})[ \t]*슬라이드(?![가-힣A-Za-z0-9])|(?:슬라이드|slide)[ \t]*(\d{1,3})(?![가-힣A-Za-z0-9]))([ \t]*[.,:)\-–—·~]*)[ \t]*/i;
 // 줄 하나가 머리 줄이면 { no: 슬라이드 번호(없으면 0), title: 번호·기호·대괄호를 뺀 제목(없으면 '') }, 아니면 null
+// '3. 어느 축 · 어느 단계' 같은 번호 제목: 30자 안, 문장 부호로 끝나지 않는다('1. 먼저 시장을 봅니다.'는 본문 목록). 번호는 슬라이드 번호로 보지 않는다(장 번호일 수 있다)
+// ponytail: 본문에 마침표 없는 번호 목록이 둘 이상이면 머리 줄로 오인한다. 생기면 대본마다 끄는 설정을 둔다
+const NUMHEAD = /^[^\S\n]*\d{1,2}[.)][ \t]+(\S.{0,29}?)[ \t]*$/;
 function headLine(line) {
+  const n = NUMHEAD.exec(line);
+  if (n && !/[.!?…。,，"'”’]$/.test(n[1])) return { no: 0, title: n[1] };
   const m = HEAD.exec(line);
   if (!m) return null;
   let t = line.slice(m[0].length).trim();
@@ -307,6 +312,12 @@ if (import.meta.main ?? (typeof process === 'object' && process.argv[1]?.endsWit
   assert.equal(cleanScript('# 소개\n첫째.\n\n둘째.', true), '# 소개\n첫째.\n\n둘째.', '머리 줄을 남기라고 하면 # 줄을 지우지 않는다');
   assert.equal(cleanScript('# 소개\n첫째.'), '첫째.');
   assert.equal(slideHead('2슬라이드 [배경 등...]').title, '배경 등...', '대괄호 제목은 마침표로 끝나도 머리 줄');
+  // 번호 제목('3. 제목')도 머리 줄: 빈 줄 없이 붙여넣어도 제목마다 문단 하나
+  const NUM = '3. 어느 축 · 어느 단계\n앞서 확인한 목적을 근거로.\n먼저 네 가지 축 중에서는,\n4. 공개된 성과\n결과는 압도적이었습니다.';
+  assert.equal(paraSpans(NUM).length, 2, '번호 제목마다 문단');
+  assert.deepEqual(slideHead('3. 어느 축 · 어느 단계'), { no: 0, title: '어느 축 · 어느 단계' });
+  assert.equal(slideHead('1. 먼저 시장을 봅니다.'), null, '문장으로 끝나면 본문 목록');
+  assert.equal(slideHead('3.14를 봅니다'), null, '소수는 머리 줄이 아니다');
   const T = '첫 문단.\n\n둘째 문단 가운데.\n\n셋째 문단.';
   const at = w => T.indexOf(w);
   assert.deepEqual(paraRange(T, at('가운데'), at('가운데') + 3), [at('둘째'), at('셋째') - 2], '한 문단');

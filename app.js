@@ -1,17 +1,17 @@
 // 말랑 화면. match.js(전역 norm, normMap, anchors, follow, MARK)를 먼저 불러온다.
-import { cleanPack, prepare, rank, confidence, scriptHits, packHash, toB64, fromB64, loadModel, modelCached, embed, embedAll, REV, DIM, CATS, norm as plain } from './qa.js?v=29';
-import { generatePack, parsePack, callClaude, scriptPrompt, editPrompt, prepPrompt, parsePrep, PREP_SCHEMA, suggestAlts, summarizeAdlib, coachRun, rubOf } from './claude.js?v=29';
-import { diff, paras, paraRange, paraSpans, sentSpans, around, addVersion, hashText, cleanScript, readScript, headOf, slideHead, cleanParaSlide } from './lib.js?v=29';
-import { slidesFrom, outlineLines, topicOf, pdfThumbs } from './slides.js?v=29';
-import { align, swaps, suggest, applyReplace, packSays, readSays, addSays, compareRun, hardWords, wordKey, sentSaid } from './compare.js?v=29';
-import { units, shrunk, plan, remap, unitAt, strikes, modeLevels, LABEL } from './shrink.js?v=29';
-import { loadJev, closeJev, jevCached, rerank, SIZE as JEV_SIZE, TIMEOUT as JEV_TIMEOUT } from './jev.js?v=29';
-import { collector, readSegs, summary, insertAfter, head, addText, MAX as AD_MAX, CTX } from './adlib.js?v=29';
+import { cleanPack, prepare, rank, confidence, scriptHits, packHash, toB64, fromB64, loadModel, modelCached, embed, embedAll, REV, DIM, CATS, norm as plain } from './qa.js?v=30';
+import { generatePack, parsePack, callClaude, scriptPrompt, editPrompt, prepPrompt, parsePrep, PREP_SCHEMA, suggestAlts, summarizeAdlib, coachRun, rubOf } from './claude.js?v=30';
+import { diff, paras, paraRange, paraSpans, sentSpans, around, addVersion, hashText, cleanScript, readScript, headOf, slideHead, cleanParaSlide } from './lib.js?v=30';
+import { slidesFrom, outlineLines, topicOf, pdfThumbs } from './slides.js?v=30';
+import { align, swaps, suggest, applyReplace, packSays, readSays, addSays, compareRun, hardWords, wordKey, sentSaid } from './compare.js?v=30';
+import { units, shrunk, plan, remap, unitAt, strikes, modeLevels, LABEL } from './shrink.js?v=30';
+import { loadJev, closeJev, jevCached, rerank, SIZE as JEV_SIZE, TIMEOUT as JEV_TIMEOUT } from './jev.js?v=30';
+import { collector, readSegs, summary, insertAfter, head, addText, MAX as AD_MAX, CTX } from './adlib.js?v=30';
 import { modeOf, micIdle, mixKind, secMap, sentAt, newHear, hearStep, hearReset, readHear, newAcc, tickAcc, packAcc, readAcc, ringPush, speechRate,
   newPace, paceHold, paceStep, newCue, cueStep, readSignal, frames, deviceKind, browserKey, audioDefault, newWatch, watchdog, blockOf, audioNote, W_WIN,
   buildRun, readRuns, upsertRun, saveRuns, runLabel, sumLines, statCards, secRows, tips, fixedTips, toneLines, NAME,
   newQuiet, quietStep, secPe, dwell, prePause, pauseMid, clip, keyRows, keyStates, energy, flowGap, PE, DRIFT, KEYS,
-  READ_TEST, TEST_END, TEST_LO, TEST_HI, testRate, voiceSum, voiceCards, paceWord, PACE_SLOW, PACE_FAST, PACE_NEWS, RULES, tipRule, splitTip, oftenTips } from './check.js?v=29';
+  READ_TEST, TEST_END, TEST_LO, TEST_HI, testRate, voiceSum, voiceCards, paceWord, PACE_SLOW, PACE_FAST, PACE_NEWS, RULES, tipRule, splitTip, oftenTips } from './check.js?v=30';
 
 const $ = id => document.getElementById(id);
 history.scrollRestoration = 'manual';  // 새로고침하면 브라우저가 옛 스크롤 자리로 되돌리지 않고 render()가 지금 줄을 1/3에 둔다
@@ -534,7 +534,7 @@ function setTarget(v) {
   target = Math.max(0, +v) || 0;
   target ? store.set(sk('target'), target) : store.del(sk('target'));
   for (const id of ['target', 'gMin']) if (document.activeElement !== $(id)) $(id).value = target || '';
-  updEst(); syncChips();
+  updEst();
 }
 $('target').oninput = () => setTarget($('target').value);
 $('gMin').oninput = () => setTarget($('gMin').value);
@@ -2495,7 +2495,6 @@ function fillInfo() {
   for (const el of document.querySelectorAll('[data-info]'))
     el.value = pinfo[el.dataset.info] ?? (el.tagName === 'SELECT' ? el.options[0].value : el.defaultValue);
   $('gMin').value = target || '';
-  syncChips();
 }
 for (const el of document.querySelectorAll('[data-info]'))
   el.oninput = el.onchange = () => { pinfo[el.dataset.info] = el.value; store.set(sk('qaInfo'), JSON.stringify(pinfo)) || tell(FULL); };
@@ -2970,7 +2969,7 @@ function openDemo() {
   tell('받아 둔 예시 대본을 열었어요. 새로 받으려면 이 발표를 지우고 다시 눌러 주세요.');
   return true;
 }
-$('hSample').onclick = $('eSample').onclick = () => openDemo() || fetch('sample.livescript.json?v=29').then(r => { if (!r.ok) throw new Error(); return r.text(); })
+$('hSample').onclick = $('eSample').onclick = () => openDemo() || fetch('sample.livescript.json?v=30').then(r => { if (!r.ok) throw new Error(); return r.text(); })
   .then(t => importScript(t, 'sample.livescript.json', true)).catch(() => tell('예시 대본을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
 $('ePaste').onclick = () => { document.body.classList.add('pasting'); showEmpty(); $('text').focus(); };
 // 빈 대본이면 '새 발표 만들기' 화면을 보인다. '직접 붙여넣기'를 누르면 그 자리에 붙여넣을 칸(#text)이 열린다
@@ -3042,6 +3041,19 @@ function renderCards() {
     if (role) { const c = mk('span', role, 'prole'); c.title = [fit.paras[i].tone, fit.paras[i].e && `힘: ${PE[fit.paras[i].e]}`].filter(Boolean).join(' · '); ph.append(c); }
     const chip = sn[i] ? mk('span', `슬라이드 ${sn[i]}`, 'pslide') : null;  // 끝에 더한 빈 카드(i = 문단 수)는 없다
     ph.append(...(chip ? [chip] : []), mk('span', `예상 ${est(t)}`, 'pe'));
+    if (i < ps.length) {  // 끝에 더한 빈 카드는 지울 글이 없다
+      const x = mk('button', '×', 'pdel'); x.type = 'button'; x.title = '이 문단 지우기'; x.setAttribute('aria-label', `${i + 1}번 문단 지우기`);
+      x.onclick = e => {
+        e.stopPropagation();
+        if (!confirm(`${i + 1}번 문단을 지울까요?`)) return;
+        const cur = $('text').value, [pa, pb] = paraSpans(cur)[i] ?? [a, b];  // 열린 카드는 글을 고쳐 자리가 바뀌었을 수 있다
+        $('text').value = cutPara(cur, pa, pb).text;
+        cardAt = -1; cardNew = false; cardSpan = null;
+        cardEditing = true; textChanged('문단 지움'); cardEditing = false;
+        renderCards();
+      };
+      ph.append(x);
+    }
     card.append(ph);
     if (on) {
       const ta = mk('textarea', '', 'pta');
@@ -3132,7 +3144,14 @@ function cardFeedback(text, a) {
   return d;
 }
 // 카드를 글칸으로. e가 있으면 누른 자리에 커서를 둔다
+// 문단을 앞뒤 구분(빈 줄·줄바꿈)까지 떼어 낸다. 빈 문단 자리에 빈 줄이 남으면 줄마다 나눈 대본이 빈 줄 기준으로 바뀌어 아래 문단이 모두 하나로 합쳐진다
+function cutPara(text, a, b) {
+  const l = text.slice(0, a).trimEnd(), r = text.slice(b).trimStart();
+  const sep = (l ? text.slice(l.length, a) : text.slice(b, text.length - r.length)) || '\n\n';
+  return { text: l + (l && r ? sep : '') + r, l: l.length, hasL: !!l, hasR: !!r, sep };
+}
 function cardOpen(i, e) {
+  if (cardSpan?.gone != null && cardAt >= 0 && i > cardAt) i--;  // 비워서 뗀 문단 아래 카드는 한 칸씩 당겨졌다
   if (cardAt === i) return;
   cardAt = i; cardNew = false;
   let at = null;
@@ -3160,6 +3179,16 @@ function cardInput(ta) {
     if (!ta.value.trim()) return;
     $('text').value = base + (base ? '\n\n' : '') + ta.value;
     cardNew = false; cardSpan = { a, b: a + ta.value.length };
+  } else if (!ta.value.trim()) {  // 다 지운 문단: 구분까지 뗀다(다시 쓰면 되살린다)
+    if (cardSpan.gone != null) return;
+    const c = cutPara(text, a, b);
+    $('text').value = c.text;
+    cardSpan = { a: c.hasR ? c.l + (c.hasL ? c.sep.length : 0) : c.l, b: 0, gone: c.sep, hasL: c.hasL, hasR: c.hasR };
+    cardSpan.b = cardSpan.a;
+  } else if (cardSpan.gone != null) {  // 비운 문단에 다시 쓰기 시작했다: 뗀 구분을 되살려 이웃과 붙지 않게
+    const { gone: sep, hasL, hasR } = cardSpan, pre = hasR ? '' : hasL ? sep : '';
+    $('text').value = text.slice(0, a) + pre + ta.value + (hasR ? sep : '') + text.slice(a);
+    cardSpan = { a: a + pre.length, b: a + pre.length + ta.value.length };
   } else {
     const oh = headOf(text.slice(a, b)), nh = headOf(ta.value), m = paraSlide();  // 고른 슬라이드는 글을 고쳐도 이 문단을 따라간다
     if (m[oh] && nh && oh !== nh) { m[nh] = m[oh]; delete m[oh]; store.set(sk('paraSlide'), JSON.stringify(m)); }
@@ -3427,21 +3456,11 @@ function setPane(t) {
   }
 }
 
-// ---- 새 발표 만들기 화면 (시안의 대본 만들기): 발표자료 올리기, 듣는 사람·발표 시간 칩, 말투 세그먼트 ----
+// ---- 새 발표 만들기 화면 (시안의 대본 만들기): 발표자료 올리기, 듣는 사람·발표 시간은 직접 적는다(칩·말투는 뺐다. 말투는 AI가 합니다체로) ----
 // 평가 기준은 AI 창의 'AI 점검' 칸에 있다. 주제·듣는 사람은 Q&A 준비에도 같은 이름의 칸이 있어서 이 화면 것을 먼저 찾는다
 const gInfo = k => $('create').querySelector(`[data-info="${k}"]`) || $('ai').querySelector(`[data-info="${k}"]`);
 const genMsg = (t, quiet) => { $('genMsg').textContent = t; if (t && !quiet) tell(t); };  // 줄이 화면 맨 아래라 올리기 칸에서 안 보인다
 const setInfo = (k, v) => { const el = gInfo(k); el.value = v; el.dispatchEvent(new Event('change')); };  // 저장은 change에서
-function syncChips() {
-  const aud = $('aud').value.trim(), min = $('gMin').value.trim(), tone = $('toneSel').value;
-  for (const b of $('audChips').children) b.setAttribute('aria-pressed', b.textContent === aud);
-  for (const b of $('minChips').querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', +b.dataset.m === +min && min !== '');
-  for (const b of $('toneSeg').children) b.setAttribute('aria-pressed', b.dataset.t === tone);
-}
-$('audChips').onclick = e => { const b = e.target.closest('button'); if (b) { setInfo('audience', b.textContent); syncChips(); } };
-$('minChips').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { setTarget(b.dataset.m); syncChips(); } };
-$('toneSeg').onclick = e => { const b = e.target.closest('button'); if (b) { setInfo('tone', b.dataset.t); syncChips(); } };
-$('aud').addEventListener('input', syncChips); $('gMin').addEventListener('input', syncChips);
 
 // 올린 자료의 슬라이드. 파일 줄과 슬라이드 조각(처음 셋과 '+N장')을 그리고, 개요 칸에 슬라이드마다 한 줄을 넣는다.
 let upSlides = null;
@@ -3497,7 +3516,7 @@ function jobFor(tab) {
   const need = (ok, msg) => { if (!ok) throw new Error(msg); };
   if (tab === 'gen') {
     const g = k => gInfo(k).value.trim();
-    const i = { topic: g('topic'), audience: g('audience'), goal: g('goal'), tone: g('tone'), outline: g('outline'), refs: g('refs'), minutes: target };
+    const i = { topic: g('topic'), audience: g('audience'), goal: g('goal'), outline: g('outline'), refs: g('refs'), minutes: target };
     need(i.topic || i.outline, '주제나 슬라이드 개요를 적어 주세요.');
     i.chars = target ? Math.round(target * 60 * r) : 0;
     return { tab, prompt: scriptPrompt(i), done: t => showRes({ tab, text: cleanScript(t), base: text, range: null, src: 'AI 초안', check: true }) };

@@ -1,0 +1,3078 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>말랑 기술 스택과 구조</title>
+<link rel="stylesheet" href="../fonts/plex.css">
+<style>
+/* 말랑 디자인 토큰(밝은 값이 기본, OS가 어두우면 어두운 값). 이 파일은 스크립트·스타일이 모두 안에 있어 단독으로 열린다 */
+:root {
+  --bg: #F5F6F8; --surface: #FFFFFF; --muted: #F1F2F5; --border: #E3E5EA; --border-strong: #D5D8DF;
+  --ink: #15171C; --ink-muted: #4A4F5A; --accent: #4B3FD6; --accent-strong: #3A2FB8; --accent-tint: #ECEAFD; --accent-border: #C9CCF5;
+  --warn: #B23A0B; --warn-tint: #FFF1E8; --ok: #0B6B52; --ok-tint: #E6F4EF; --shadow: 0 8px 24px rgba(21,23,28,.10);
+  --font: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #0F1115; --surface: #1C1F27; --muted: #15181E; --border: #262A33; --border-strong: #333844;
+    --ink: #F2F3F5; --ink-muted: #9EA3AE; --accent: #7B6EF6; --accent-strong: #A9A1FF; --accent-tint: #2A2550; --accent-border: #3B3470;
+    --warn: #FFB48A; --warn-tint: #3A1D0E; --ok: #3DD68C; --ok-tint: #12261E; --shadow: 0 8px 24px rgba(0,0,0,.4); color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font); word-break: keep-all; overflow-wrap: anywhere; }
+a { color: var(--accent-strong); }
+header.top { padding: 32px max(20px, calc((100% - 1560px) / 2)) 0; }
+h1 { margin: 0; font-size: clamp(26px, 2rem + 1vw, 34px); line-height: 1.3; letter-spacing: -.02em; }
+.lead { margin: 8px 0 0; color: var(--ink-muted); max-width: 52em; }
+.meta { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.pill { padding: 3px 10px; border-radius: 999px; background: var(--muted); color: var(--ink-muted); border: 1px solid var(--border); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 20px 0 0; }
+.stat { padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.stat span { font-size: 13px; color: var(--ink-muted); }
+nav.tabs { position: sticky; top: 0; z-index: 5; margin-top: 24px; padding: 10px max(20px, calc((100% - 1560px) / 2)); display: flex; gap: 4px; overflow-x: auto; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+nav.tabs button { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-muted); font: inherit; cursor: pointer; }
+nav.tabs button[aria-selected=true] { background: var(--accent-tint); color: var(--accent-strong); font-weight: 600; }
+button:focus-visible, [tabindex]:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main { padding: 24px max(20px, calc((100% - 1560px) / 2)) 64px; }
+section[hidden] { display: none; }
+h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.01em; }
+h3 { margin: 24px 0 8px; font-size: 16px; }
+p.sub { margin: 0 0 16px; color: var(--ink-muted); }
+.card { padding: 18px 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+
+/* 구조도 */
+.arch { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .arch { grid-template-columns: 1fr; } .panel { position: static; max-height: none; } }
+.diagram { overflow-x: auto; padding: 8px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.diagram svg { display: block; width: 100%; height: auto; }
+@media (max-width: 900px) { .diagram svg { min-width: 900px; } }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; font-size: 13px; color: var(--ink-muted); align-items: center; }
+.legend label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.legend svg { width: 34px; height: 10px; min-width: 0; }
+.band { fill: var(--muted); stroke: var(--border); }
+.bandt { fill: var(--ink-muted); font-size: 12px; font-weight: 600; }
+.node { cursor: pointer; }
+.node rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.2; }
+.node.l-app rect { fill: var(--accent-tint); stroke: var(--accent-border); }
+.node.l-ext rect { fill: var(--warn-tint); stroke: color-mix(in srgb, var(--warn) 35%, transparent); }
+.node.l-net rect { stroke-dasharray: 5 4; }
+.node .t { fill: var(--ink); font-size: 15px; font-weight: 700; }
+.node .s { fill: var(--ink-muted); font-size: 12.5px; }
+.node:hover rect, .node:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
+.node.sel rect { stroke: var(--accent); stroke-width: 2.5; }
+.node.dim { opacity: .28; }
+.edge { fill: none; stroke: var(--ink-muted); stroke-width: 1.2; opacity: .38; transition: opacity .15s; }
+.edge.dynamic { stroke-dasharray: 6 4; }
+.edge.global { stroke-dasharray: 2 3; stroke-width: 1.6; }
+.edge.use { stroke: var(--ok); opacity: .45; }
+.edge.net { stroke: var(--warn); stroke-dasharray: 7 4; opacity: .6; }
+.edge.on { opacity: 1; stroke-width: 2.2; stroke: var(--accent); }
+.edge.on.net { stroke: var(--warn); }
+.edge.dim { opacity: .06; }
+.edge.off { display: none; }
+.elab { fill: var(--accent-strong); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.panel { position: sticky; top: 64px; max-height: calc(100vh - 84px); overflow: auto; }
+.panel h3 { margin: 0; font-size: 19px; }
+.panel .layer { display: inline-block; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--accent-strong); }
+.panel ul { margin: 6px 0 0; padding-left: 18px; }
+.panel li { margin: 3px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.chip { padding: 2px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--muted); font-size: 12.5px; cursor: default; }
+button.chip { cursor: pointer; font: inherit; font-size: 12.5px; color: var(--accent-strong); background: var(--accent-tint); border-color: var(--accent-border); }
+.panel h4 { margin: 16px 0 0; font-size: 13px; color: var(--ink-muted); }
+.ev { color: var(--ink-muted); font-size: 12.5px; }
+code, .mono { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--muted); padding: 1px 5px; border-radius: 5px; }
+
+/* 흐름 */
+.flowsel { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.flowsel button { min-height: 40px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.flowsel button[aria-pressed=true] { border: 2px solid var(--accent); background: var(--accent-tint); color: var(--accent-strong); font-weight: 600; padding: 0 13px; }
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+ol.steps li { position: relative; display: grid; grid-template-columns: 34px 120px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); counter-increment: s; }
+ol.steps li:last-child { border-bottom: 0; }
+ol.steps li::before { content: counter(s); width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; line-height: 28px; text-align: center; }
+.mod { align-self: start; padding: 3px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 600; text-align: center; background: var(--muted); border: 1px solid var(--border); }
+.mod.l-app { background: var(--accent-tint); border-color: var(--accent-border); color: var(--accent-strong); }
+.mod.l-ext, .mod.l-net { background: var(--warn-tint); color: var(--warn); border-color: transparent; }
+@media (max-width: 640px) { ol.steps li { grid-template-columns: 34px 1fr; } .mod { grid-column: 2; justify-self: start; } ol.steps li > div:last-child { grid-column: 2; } }
+
+/* 표 */
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; font-size: 14px; }
+.tbl th, .tbl td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.tbl th { background: var(--muted); font-size: 12.5px; color: var(--ink-muted); }
+.tbl tr:last-child td { border-bottom: 0; }
+.tw { overflow-x: auto; border-radius: 16px; }
+.filter { width: min(100%, 360px); min-height: 44px; padding: 0 14px; margin: 0 0 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--muted); color: var(--ink-muted); }
+.badge.local { background: var(--accent-tint); color: var(--accent-strong); }
+.badge.sess { background: var(--ok-tint); color: var(--ok); }
+.badge.cache { background: var(--warn-tint); color: var(--warn); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.grid .card h3 { margin: 0 0 8px; font-size: 15px; color: var(--ink-muted); }
+.grid .card ul { margin: 0; padding: 0; list-style: none; }
+.grid .card li { padding: 8px 0; border-top: 1px solid var(--border); }
+.grid .card li:first-child { border-top: 0; padding-top: 0; }
+.grid .card li b { display: block; }
+.grid .card li span { color: var(--ink-muted); font-size: 13.5px; }
+.gap { padding: 14px 18px; border: 1px solid var(--border); border-left: 4px solid var(--warn); border-radius: 12px; background: var(--surface); margin: 0 0 10px; }
+.gap b { display: block; }
+.gap.info { border-left-color: var(--accent); }
+.foot { margin-top: 32px; font-size: 13px; color: var(--ink-muted); }
+
+/* 사용자 관점 */
+.what { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 0 0 8px; }
+.what .card b { display: block; margin-bottom: 4px; font-size: 16px; }
+.what .card span { color: var(--ink-muted); font-size: 14px; }
+.journey { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+.stage { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.stage header { display: flex; align-items: center; gap: 10px; }
+.stage .no { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; line-height: 28px; text-align: center; }
+.stage h4 { margin: 0; font-size: 18px; }
+.stage .lbl { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.stage ul { margin: 0; padding-left: 18px; }
+.stage li { margin: 2px 0; }
+.stage p { margin: 0; font-size: 14px; }
+.stage .data { display: grid; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
+.dline { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.tag { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--muted); }
+.tag.in { background: var(--ok-tint); color: var(--ok); }
+.tag.out { background: var(--warn-tint); color: var(--warn); }
+.scr rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.3; }
+.scr.dark rect { fill: #1C1F27; stroke: #333844; }
+.scr.dark .t { fill: #F2F3F5; } .scr.dark .s { fill: #9EA3AE; }
+.scr .t { fill: var(--ink); font-size: 15px; font-weight: 700; } .scr .s { fill: var(--ink-muted); font-size: 12px; }
+.arrow { fill: none; stroke: var(--accent); stroke-width: 1.8; marker-end: url(#ah); }
+.alab { fill: var(--accent-strong); font-size: 11.5px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.priv { display: grid; grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr); gap: 0; align-items: stretch; }
+.priv > div:not(.mid) { padding: 18px 20px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); }
+.priv .in { border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+.priv .out { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
+.priv h4 { margin: 0 0 4px; font-size: 16px; }
+.priv ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.priv li { padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.priv li small { display: block; color: var(--ink-muted); }
+.priv .mid { display: flex; align-items: center; justify-content: center; color: var(--ink-muted); font-size: 12px; text-align: center; }
+@media (max-width: 760px) { .priv { grid-template-columns: 1fr; gap: 10px; } .priv .mid { padding: 4px; } }
+#faq details { margin: 0 0 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+#faq summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; font-weight: 600; cursor: pointer; list-style: none; }
+#faq summary::-webkit-details-marker { display: none; }
+#faq summary::after { content: '›'; font-size: 22px; color: var(--ink-muted); transform: rotate(90deg); }
+#faq details[open] summary::after { transform: rotate(-90deg); }
+#faq details p { margin: 0; padding: 0 16px 14px; color: var(--ink-muted); }
+#faq details p a { margin-left: 6px; }
+/* 파이프라인 */
+.pipe { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 30px; margin-top: 8px; }
+.st { position: relative; padding: 12px 12px 14px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); }
+.st::after { content: ''; position: absolute; left: calc(100% + 4px); top: 28px; width: 20px; height: 2px; background: var(--accent); }
+.st::before { content: ''; position: absolute; left: calc(100% + 20px); top: 22px; border-left: 8px solid var(--accent); border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.st:last-child::after, .st:last-child::before { display: none; }
+.st .top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.st b { display: block; font-size: 15px; line-height: 1.35; }
+.st .io { margin-top: 4px; font-size: 13px; color: var(--ink-muted); }
+.st .alt { margin-top: 10px; padding: 6px 9px; border: 1px dashed var(--border-strong); border-radius: 8px; font-size: 12.5px; color: var(--ink-muted); }
+.loc { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--muted); color: var(--ink-muted); }
+.loc.user { background: var(--accent-tint); color: var(--accent-strong); }
+.loc.dev { background: var(--ok-tint); color: var(--ok); }
+.loc.net { background: var(--warn-tint); color: var(--warn); }
+@media (max-width: 980px) {
+  .pipe { grid-template-columns: 1fr; gap: 28px; }
+  .st::after { left: 40px; top: 100%; width: 2px; height: 22px; }
+  .st::before { left: 34px; top: calc(100% + 18px); border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 8px solid var(--accent); border-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .edge { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>말랑 기술 스택과 구조</h1>
+  <p class="lead">대본을 소리 내어 읽으면 읽는 곳을 따라가는 발표 프롬프터예요. 서버 없이 파일만 내려받는 정적 웹앱이고, 계산은 모두 브라우저에서 해요.</p>
+  <div class="meta" id="meta"></div>
+  <div class="stats" id="stats"></div>
+</header>
+<nav class="tabs" role="tablist" aria-label="보기">
+  <button role="tab" data-v="user" aria-selected="true">사용자 관점</button>
+  <button role="tab" data-v="arch" aria-selected="false">구조도</button>
+  <button role="tab" data-v="pipe" aria-selected="false">기능별 파이프라인</button>
+  <button role="tab" data-v="flow" aria-selected="false">동작 순서·근거</button>
+  <button role="tab" data-v="store" aria-selected="false">저장소</button>
+  <button role="tab" data-v="net" aria-selected="false">네트워크·보안</button>
+  <button role="tab" data-v="stack" aria-selected="false">기술 스택</button>
+  <button role="tab" data-v="test" aria-selected="false">시험·배포</button>
+  <button role="tab" data-v="gap" aria-selected="false">알아 둘 점</button>
+</nav>
+<main>
+  <section id="v-user">
+    <h2>사용자 관점</h2>
+    <p class="sub">쓰는 사람이 무엇을 하고, 화면에 무엇이 보이고, 그때 앱 안에서 무슨 일이 일어나는지 순서대로 보여 줘요. 기술 이름은 칸을 눌러 구조도로 이어져요.</p>
+    <div class="what" id="what"></div>
+    <h3>사용자 여정</h3>
+    <div class="journey" id="journey"></div>
+    <h3>화면 지도</h3>
+    <p class="sub">화살표 위 글자는 누르는 단추예요. 어두운 칸은 발표용 어두운 화면이에요.</p>
+    <div class="diagram"><svg id="scrsvg" viewBox="0 0 880 300" role="img" aria-label="화면 지도: 첫 화면에서 편집, 발표, 질문 답변, 점검 결과로 이동하는 길"></svg></div>
+    <h3>내 정보가 가는 길</h3>
+    <div class="priv" id="priv"></div>
+    <h3>자주 궁금한 것</h3>
+    <div id="faq"></div>
+  </section>
+  <section id="v-pipe" hidden>
+    <h2>기능별 파이프라인</h2>
+    <p class="sub">기능마다 입력이 어떤 단계를 거쳐 결과가 되는지 보여 줘요. 단계의 색 글씨는 어디서 일어나는지예요. 점선 상자는 대안이나 한계예요.</p>
+    <div class="flowsel" id="pipesel" role="group" aria-label="기능 고르기"></div>
+    <div class="card"><p class="sub" id="pipedesc"></p><div class="pipe" id="pipe"></div></div>
+    <p class="sub" style="margin-top:14px">각 단계가 코드의 어느 줄인지는 '동작 순서·근거' 탭에서 볼 수 있어요.</p>
+  </section>
+  <section id="v-arch" hidden>
+    <h2>구조도</h2>
+    <p class="sub">칸을 누르면 하는 일과 연결을 보여 줘요. 연결 종류는 아래 체크로 켜고 꺼요.</p>
+    <div class="legend" id="legend"></div>
+    <div class="arch">
+      <div class="diagram"><svg id="svg" viewBox="0 0 1200 780" role="img" aria-label="말랑 구조도. 칸을 눌러 자세히 보세요"></svg></div>
+      <aside class="card panel" id="panel" aria-live="polite"></aside>
+    </div>
+  </section>
+  <section id="v-flow" hidden>
+    <h2>동작 순서·근거</h2>
+    <p class="sub">기능마다 어떤 파일을 어떤 순서로 지나가는지 따라가요. 파일:줄은 코드에서 확인한 자리예요.</p>
+    <div class="flowsel" id="flowsel" role="group" aria-label="흐름 고르기"></div>
+    <div class="card"><p class="sub" id="flowdesc"></p><ol class="steps" id="steps"></ol></div>
+  </section>
+  <section id="v-store" hidden>
+    <h2>저장소</h2>
+    <p class="sub">서버가 없어서 값은 모두 이 기기의 브라우저에 있어요. 대본마다 따로 두는 값은 <code>sk(이름, id)</code>로 키를 만들어요. 첫 대본('a')만 <code>ls.이름</code>, 나머지는 <code>ls.이름.id</code>예요.</p>
+    <input class="filter" id="sfilter" type="search" placeholder="키나 뜻으로 찾기" aria-label="저장소 키 찾기">
+    <div class="tw"><table class="tbl"><thead><tr><th>키</th><th>종류</th><th>범위</th><th>뜻</th><th>코드</th></tr></thead><tbody id="stbody"></tbody></table></div>
+  </section>
+  <section id="v-net" hidden>
+    <h2>네트워크·보안</h2>
+    <p class="sub">밖으로 나가는 요청은 둘뿐이고, 글꼴·발표자료·질문 판정·목소리 분석은 기기 밖으로 나가지 않아요.</p>
+    <div class="tw"><table class="tbl"><thead><tr><th>가는 곳</th><th>무엇</th><th>언제</th><th>보내는 내용</th></tr></thead><tbody id="ntbody"></tbody></table></div>
+    <h3>콘텐츠 보안 정책(CSP)</h3>
+    <div class="card"><p class="sub">index.html 6번째 줄의 &lt;meta&gt;로 걸어요. 인라인 스크립트가 없어서 가능해요.</p><div id="csp"></div></div>
+    <h3>밖으로 나가지 않는 것</h3>
+    <div class="card"><ul id="local"></ul></div>
+  </section>
+  <section id="v-stack" hidden>
+    <h2>기술 스택</h2>
+    <p class="sub">빌드 도구가 없어요. 번들러, TypeScript, package.json이 없고, 파일을 그대로 올려요.</p>
+    <div class="grid" id="stackgrid"></div>
+  </section>
+  <section id="v-test" hidden>
+    <h2>시험·배포</h2>
+    <p class="sub"><code>./test.sh</code> 한 줄이 계산 시험 9개와 화면 시험 29개를 모두 돌려요.</p>
+    <div class="grid" id="testgrid"></div>
+    <h3>배포 흐름</h3>
+    <div class="card"><ol class="steps" id="deploy"></ol></div>
+  </section>
+  <section id="v-gap" hidden>
+    <h2>알아 둘 점</h2>
+    <p class="sub">코드를 읽다가 확인한 한계와 어긋난 곳이에요. 실행해서 재현한 것은 따로 적었어요.</p>
+    <div id="gaps"></div>
+  </section>
+  <p class="foot" id="foot"></p>
+</main>
+
+<script id="data" type="application/json">
+{
+ "meta": {
+  "commit": "9ea736e 이후 작업 트리",
+  "date": "2026-10-17",
+  "how": "코드를 영역 9곳으로 나눠 병렬로 읽고, 완성한 뒤 검증자 4명이 주장 288개를 코드와 다시 대조해서 틀린 29곳을 바로잡았어요. 줄 번호와 줄 수는 명령으로도 세어 확인했어요. 이 문서는 Archify로 만든 것이 아니라 같은 형식(자체 완결 HTML 구조도)으로 직접 만든 거예요."
+ },
+ "bands": [
+  {
+   "id": "plat",
+   "name": "브라우저 기능",
+   "y": 20,
+   "h": 92
+  },
+  {
+   "id": "shell",
+   "name": "앱 껍데기",
+   "y": 126,
+   "h": 92
+  },
+  {
+   "id": "app",
+   "name": "화면 로직",
+   "y": 232,
+   "h": 104
+  },
+  {
+   "id": "pure",
+   "name": "계산 모듈",
+   "y": 350,
+   "h": 186
+  },
+  {
+   "id": "ext",
+   "name": "함께 두는 것",
+   "y": 560,
+   "h": 88
+  },
+  {
+   "id": "net",
+   "name": "밖으로 나가는 곳",
+   "y": 672,
+   "h": 88
+  }
+ ],
+ "nodes": [
+  {
+   "id": "p_speech",
+   "layer": "plat",
+   "x": 150,
+   "y": 38,
+   "w": 160,
+   "h": 64,
+   "title": "Web Speech",
+   "sub": "인식 · 음성 합성",
+   "role": "마이크로 들은 말을 글자로 바꾸는 SpeechRecognition(ko-KR, continuous, interimResults)과, 편집 화면 '들어보기'의 speechSynthesis예요.",
+   "facts": [
+    "인식 소리는 Chrome이면 Google, Safari면 Apple 서버로 가요. 앱이 보내는 요청이 아니라 브라우저 기능이라 CSP에 안 나와요.",
+    "iPhone·iPad에서 Safari가 아니거나 홈 화면 앱이면 인식이 안 될 수 있다는 안내를 코드가 띄워요 (app.js:212).",
+    "인식기가 꺼지면 듣는 중일 때 다시 켜고, 4초가 넘으면 '다시 듣기'로 바뀌어요 (app.js:277, 1436)."
+   ],
+   "ev": "app.js:156, 215-286, 687-711"
+  },
+  {
+   "id": "p_audio",
+   "layer": "plat",
+   "x": 324,
+   "y": 38,
+   "w": 160,
+   "h": 64,
+   "title": "Web Audio",
+   "sub": "마이크 · 높낮이·쉼 (Chrome·Edge)",
+   "role": "인식과 따로 마이크 스트림을 열어 높낮이(YIN)와 쉼을 이 기기 안에서 재요. PC의 Chrome·Edge에서만 켜지고, 리딩·연습은 기본 켜짐, 실전은 기본 꺼짐이에요.",
+   "facts": [
+    "echoCancellation·noiseSuppression·autoGainControl을 끈 getUserMedia + AudioContext + AnalyserNode (app.js:847-867).",
+    "인식기와 부딪치면 분석만 끄고 그 브라우저를 ls.audioBlock에 적어 다음엔 시험하지 않아요.",
+    "소리는 저장하지 않고 밖으로 보내지 않아요."
+   ],
+   "ev": "app.js:834-898; check.js frames/watchdog"
+  },
+  {
+   "id": "p_store",
+   "layer": "plat",
+   "x": 498,
+   "y": 38,
+   "w": 160,
+   "h": 64,
+   "title": "Web Storage",
+   "sub": "localStorage · sessionStorage",
+   "role": "대본·버전·연습 기록 같은 값은 localStorage에, AI 키 기본값·점검 모드·탭 기록은 sessionStorage에 둬요.",
+   "facts": [
+    "모든 접근을 try/catch로 감싼 store 래퍼를 써요 (app.js:18-22).",
+    "가득 차면 다시 계산할 수 있는 질문 벡터(ls.vec)부터 비우고 한 번 더 저장해요 (app.js:24).",
+    "자세한 키는 '저장소' 탭에 있어요."
+   ],
+   "ev": "app.js:18-40"
+  },
+  {
+   "id": "p_sw",
+   "layer": "plat",
+   "x": 672,
+   "y": 38,
+   "w": 160,
+   "h": 64,
+   "title": "Cache Storage",
+   "sub": "캐시 4종",
+   "role": "서비스 워커가 3종(livescript-v13, fonts-1, vendor-1)을 만들고, 모델 파일은 transformers.js가 transformers-cache에 둬요.",
+   "facts": [
+    "앱은 'livescript-' 접두 캐시만 만들고 지워요. 같은 github.io 계정의 다른 사이트 캐시를 건드리지 않으려는 거예요 (sw.js:2-3, 15)."
+   ],
+   "ev": "sw.js:4-16"
+  },
+  {
+   "id": "p_gpu",
+   "layer": "plat",
+   "x": 846,
+   "y": 38,
+   "w": 160,
+   "h": 64,
+   "title": "WebGPU · WASM",
+   "sub": "모델 실행",
+   "role": "e5는 WASM(ONNX Runtime)으로, JEV 모드의 Kev는 WebGPU(shader-f16)로 돌려요. CSP에 wasm-unsafe-eval을 허용해요.",
+   "facts": [
+    "WebGPU가 없으면 JEV 파일을 받지도 않아요 (WASM은 판정 1회 약 4.7초라고 jev.js 주석에 적혀 있어요)."
+   ],
+   "ev": "jev.js:6, 64-70; index.html:6"
+  },
+  {
+   "id": "p_file",
+   "layer": "plat",
+   "x": 1020,
+   "y": 38,
+   "w": 160,
+   "h": 64,
+   "title": "파일·기기 기능",
+   "sub": "Blob · 복사 · 화면 꺼짐 방지",
+   "role": "발표자료 읽기(File, DecompressionStream), 기록·대본 내려받기(Blob), 프롬프트 복사(Clipboard), 화면 꺼짐 방지(Wake Lock), 목표 1분 전 진동이에요.",
+   "facts": [
+    "PPTX 압축 풀기는 DecompressionStream('deflate-raw')로 해서 ZIP 라이브러리가 없어요 (slides.js:30).",
+    "모든 내려받기는 브라우저 안에서 만든 Blob이고 서버로 올리지 않아요."
+   ],
+   "ev": "slides.js; app.js:293, 519, 1197-1203, 2022"
+  },
+  {
+   "id": "index",
+   "layer": "shell",
+   "x": 150,
+   "y": 144,
+   "w": 330,
+   "h": 64,
+   "title": "index.html",
+   "sub": "948줄 · 화면 뼈대 · 대화창 11개 · CSS 토큰 · CSP",
+   "lines": 948,
+   "role": "화면 뼈대 전부예요. head(3-488)에 메타·CSP·<style> 하나, body(489-948)에 영역과 대화창이 있어요.",
+   "facts": [
+    "인라인 스크립트·onclick·style 속성이 0개예요. 스크립트는 match.js와 app.js(module) 둘만 불러와요 (945-946).",
+    "id 312개(중복 없음), 대화창 11개: prep, ai, hist, menu, altDlg, origDlg, shrinkDlg, adDlg, viewDlg, checkDlg, keyDlg.",
+    "화면 상태는 body 클래스로 가려요: editing(편집/발표), qa, off(대본 밖), ready, cards, home, carded. 영역은 .e-only / .p-only예요 (110).",
+    "밝고 어두움은 prefers-color-scheme이 아니라 body.editing으로 정해요. 편집은 밝고, 발표·질문 답변은 어둡고, 창은 보기 창(#viewDlg)만 빼고 늘 밝아요 (30-36).",
+    "토큰은 :root의 CSS 변수예요: 간격·반지름·그림자·컨트롤 크기, --fs 28px(발표 글자), --w 960px(대본 폭) (17-22).",
+    "1100px 이상이면 편집 화면이 문단 카드 + 오른쪽 260px 카드 줄이에요 (129-155)."
+   ],
+   "ev": "index.html:3-948"
+  },
+  {
+   "id": "sw",
+   "layer": "shell",
+   "x": 494,
+   "y": 144,
+   "w": 230,
+   "h": 64,
+   "title": "sw.js · manifest",
+   "sub": "47줄 · 오프라인 · 앱으로 설치",
+   "lines": 47,
+   "role": "서비스 워커예요. 범위는 이 폴더뿐이고, 캐시 3종으로 오프라인에서도 열려요.",
+   "facts": [
+    "설치 때 SHELL을 cache:'reload'로 미리 받아요: ./, manifest, 아이콘 3개, 모듈 12개와 예시 대본(?v=13 붙임). 하나라도 실패하면 addAll 전체가 실패해요 (8-13).",
+    "요청 분기: 화면 이동은 네트워크 먼저(3초 넘으면 저장본), fonts/·vendor/는 캐시 먼저, guide/·icons/·manifest는 저장본 먼저 + 뒤에서 갱신, ?v= 붙은 파일은 캐시 먼저 (25-46).",
+    "skipWaiting을 일부러 안 써요. 발표 중인 탭이 있을 때 새 워커가 켜져 옛 캐시를 지우면 오프라인에서 그 탭이 옛 ?v 파일을 못 찾아서예요 (11-12).",
+    "localhost·127.0.0.1에서는 앱이 워커를 켜지 않아요(개발 중 고친 모듈이 캐시에 가려지지 않게) (app.js:2981).",
+    "manifest: 이름 '말랑', display standalone, 아이콘 3개."
+   ],
+   "ev": "sw.js:1-47; manifest.webmanifest"
+  },
+  {
+   "id": "fonts",
+   "layer": "shell",
+   "x": 738,
+   "y": 144,
+   "w": 220,
+   "h": 64,
+   "title": "fonts/",
+   "sub": "IBM Plex Sans KR · 282조각 · 약 2.4MB",
+   "role": "글꼴을 직접 들고 있어요. 400·600·700 각 94조각이고, 글자 범위(unicode-range)별이라 화면에 나온 글자의 조각만 받아요.",
+   "facts": [
+    "SIL OFL 1.1, Google Fonts의 woff2 조각을 고치지 않고 두었어요 (fonts/LICENSE.txt).",
+    "font-display: swap이라 글꼴이 오기 전에는 시스템 글꼴로 먼저 보여요.",
+    "서비스 워커가 FONTS 캐시에 따로 쌓아요. 외부 호출은 늘지 않아요."
+   ],
+   "ev": "fonts/plex.css; sw.js:39"
+  },
+  {
+   "id": "guide",
+   "layer": "shell",
+   "x": 972,
+   "y": 144,
+   "w": 208,
+   "h": 64,
+   "title": "guide/",
+   "sub": "사용 안내서 · 스크립트 0개",
+   "role": "앱과 별개인 정적 페이지예요. 자체 CSP(default-src 'none')와 자체 색(파랑)을 써요.",
+   "facts": [
+    "섹션 9개, 그림 PNG 7장(약 600KB) 중 첫 장만 바로 받고 나머지 6장은 lazy 로딩이에요.",
+    "서비스 워커는 안내서 페이지는 '네트워크 먼저(3초 넘으면 저장본)', guide/ 안의 그림은 '저장본 먼저 + 뒤에서 갱신'으로 다뤄요. 미리 받기(SHELL)에는 없어서 처음 한 번 열어야 저장돼요 (sw.js:32-36, 42-43)."
+   ],
+   "ev": "guide/index.html; sw.js:43"
+  },
+  {
+   "id": "app",
+   "layer": "app",
+   "x": 150,
+   "y": 252,
+   "w": 700,
+   "h": 72,
+   "title": "app.js",
+   "sub": "2983줄 · 화면 상태 · 이벤트 · 저장 · 모든 모듈을 이어 붙임",
+   "lines": 2983,
+   "role": "앱 본체인 단일 ES 모듈이에요. 상태는 모듈 최상위 let 변수와 DOM에 있고, 계산은 아래 순수 모듈에 맡겨요.",
+   "facts": [
+    "줄 범위: 1-1000 보관함·대본 그리기·위치 추적·음성 인식·0.5초 틱·자동 줄이기·들어보기·발표 점검 / 1001-1500 결과 창·AI 코칭·기록·애드리브·모드·마이크 / 1501-2000 판정 모델·질의응답·Q&A 준비 / 2001-2983 키 창·보관함·내 발표·문단 카드·버전·AI 도구·다른 말·시작.",
+    "글은 숨은 #text가 단일 진실이에요. 문단 카드, AI, 다른 말, 버전 모두 이 칸을 읽고 써요. 카드는 cardSpan으로 그 문단 자리만 끼워 넣어요 (2298-2299).",
+    "대본을 바꾸는 모든 길(AI 적용·되돌리기·다른 말·막힌 낱말·애드리브·연습 제안)은 먼저 snapshot()으로 버전을 남기고, 못 남기면(NOKEEP) 바꾸지 않아요 (2552-2553).",
+    "시작 안전장치: 모듈 맨 위에서 #text를 읽기 전용으로 잠그고(17) 다 불러온 뒤에 풀어요(2976). 배포 직후 옛 index.html과 섞여 중간에 멈춰도 저장된 대본을 빈 글로 덮어쓰지 않게 하려는 거예요.",
+    "app.js의 lib 변수는 대본 보관함({cur, list})이고, lib.js는 diff·문단 나누기 같은 순수 함수 모듈이에요. 이름이 같아서 헷갈리기 쉬워요.",
+    "키 없이도 되는 길을 일부러 만들었어요: 프롬프트 복사 → 챗봇 → 붙여넣기가 키가 있을 때와 같은 done 콜백을 써요 (2806-2824)."
+   ],
+   "ev": "app.js:1-2983"
+  },
+  {
+   "id": "match",
+   "layer": "app",
+   "x": 864,
+   "y": 252,
+   "w": 316,
+   "h": 72,
+   "title": "match.js",
+   "sub": "507줄 · 전역 스크립트 · 읽는 위치 찾기",
+   "lines": 507,
+   "role": "들은 말과 대본을 음절 단위로 맞춰 지금 읽는 위치(cur)를 정해요. ES 모듈이 아니라 일반 <script>라서 norm·normMap·anchors·follow·MARK가 전역이에요.",
+   "exports": [
+    "norm",
+    "normMap",
+    "anchors",
+    "follow",
+    "MARK"
+   ],
+   "facts": [
+    "index.html에서 app.js보다 먼저 불러와야 해서 script 순서에 의존해요 (945-946).",
+    "locate(): 들은 말 끝 12음절(TAIL)을 [cur-60, cur+150] 구간과 편집 거리로 맞춰요. 대체·끼어든 말 비용 10, 대본 건너뜀 5, 조사·ㅐ/ㅔ 3, 마지막 3음절은 틀리면 15 (match.js:80).",
+    "못 찾으면 anchorHit(): 최근 20음절에 같은 문장의 서로 다른 키워드가 2개 이상이면 '키워드 어림'으로 점선 표시를 해요 (157).",
+    "애드리브에 끌려가지 않게 보수적으로 만들었어요: 조금(2음절 이하) 뒤로 간 것은 무시하고, 뒤로 가거나 30음절 넘게 먼 위치는 'wait'로 두었다가 이어서 한 말도 거기서 앞으로 맞을 때만 옮겨요 (match.js:187-190)."
+   ],
+   "ev": "match.js:28-195; index.html:945"
+  },
+  {
+   "id": "shrink",
+   "layer": "pure",
+   "x": 150,
+   "y": 372,
+   "w": 194,
+   "h": 68,
+   "title": "shrink.js",
+   "sub": "269줄 · 늦어지면 줄이기",
+   "lines": 269,
+   "role": "발표 준비(AI) 결과로 대본을 단위로 나누고 늦으면 뒤쪽 단위의 단계(0 원문, 1 줄임, 2 요약)를 골라요. 발표 중에는 AI 없이 이 계산만 해요.",
+   "exports": [
+    "units",
+    "shrunk",
+    "plan",
+    "remap",
+    "unitAt",
+    "strikes",
+    "modeLevels",
+    "starts"
+   ],
+   "facts": [
+    "units(text, prep, len, must): 문장마다 top(보이는 가장 높은 단계)을 정해요. 꼭 말할 문장은 뺄 문장이어도 2예요.",
+    "600자 넘는 문단은 약 300자씩 나누고 150자 미만은 이웃과 묶어요 (MIN 150, MAX 600, PIECE 300).",
+    "plan(): 지금 위치에서 300자 안(FREEZE)은 안 바꾸고, 목표보다 10초 일찍(MARGIN) 끝나게 덜 중요한 쪽부터 줄여요.",
+    "modeLevels(U, m)가 '원본·조금 짧게·핵심만' 세그먼트의 단계예요.",
+    "화면의 글자는 모두 발표자가 쓴 원문이에요. 새로 쓴 문장은 없어요."
+   ],
+   "ev": "shrink.js:1-269",
+   "tests": "node shrink.js"
+  },
+  {
+   "id": "check",
+   "layer": "pure",
+   "x": 359,
+   "y": 372,
+   "w": 194,
+   "h": 68,
+   "title": "check.js",
+   "sub": "978줄 · 발표 점검 계산",
+   "lines": 978,
+   "role": "연습 구간별 시간 누적, 말 빠르기, 실시간 힌트, 높낮이·쉼, 기록 검사·저장 모양, 결과 창 글(statCards·secRows·tips)을 만들어요. 브라우저 API를 안 써요.",
+   "exports": [
+    "buildRun",
+    "readRuns",
+    "upsertRun",
+    "saveRuns",
+    "newAcc",
+    "tickAcc",
+    "statCards",
+    "secRows",
+    "tips",
+    "frames",
+    "watchdog",
+    "bands",
+    "modeOf"
+   ],
+   "facts": [
+    "기록은 말한 시간 20초 미만이면 저장하지 않고, 대본마다 최근 5회예요. 저장 모양은 8000자 미만이에요 (RUN_TALK, RUNS, REC_MAX).",
+    "말 빠르기: 말한 시간 기준 최근 20초 창의 들은 음절 ÷ 말한 시간. 5.8 초과가 10초 이어지면 '빠름'(힌트 '천천히'), 3.5 미만이 20초 이어지면 '느림'(힌트 '빠르게', 연습 모드만)이고 5.5 아래·3.8 위로 돌아오면 꺼져요(히스테리시스) (check.js:158-162).",
+    "높낮이는 YIN(문턱 0.15)으로 20ms 창을 보고, 쉼은 잡음 바닥 +6dB 아래 구간으로 재요.",
+    "빠르기·높낮이 폭·목표 허용 범위 같은 판정 기준값 상당수(약 11곳)에 'ponytail:' 추정 주석이 있어요. 학생 리허설 기록으로 다시 맞추겠다고 적혀 있어요 (check.js:5)."
+   ],
+   "ev": "check.js:1-978",
+   "tests": "node check.js"
+  },
+  {
+   "id": "lib",
+   "layer": "pure",
+   "x": 568,
+   "y": 372,
+   "w": 194,
+   "h": 68,
+   "title": "lib.js",
+   "sub": "325줄 · 문단·버전·diff",
+   "lines": 325,
+   "role": "낱말 diff, 문단·문장 나누기, 버전 목록, 해시, AI 답 다듬기, 대본 파일 읽기예요.",
+   "exports": [
+    "diff",
+    "paraSpans",
+    "sentSpans",
+    "paras",
+    "paraRange",
+    "around",
+    "addVersion",
+    "hashText",
+    "cleanScript",
+    "readScript"
+   ],
+   "facts": [
+    "diff는 LCS(Uint16 표)이고, 가운데가 3000×3000 낱말을 넘으면 줄 단위로, 그래도 넘으면 통째로 지움/더함이에요.",
+    "addVersion은 최대 30개이고 맨 앞과 같으면 null이에요. hashText는 FNV-1a 32비트예요(발표 준비가 어느 대본으로 만든 건지 비교).",
+    "readScript는 파일을 믿지 않는 입구예요: JSON은 app==='livescript' && kind==='script'가 아니면 거절하고 name·text·target·info(허용 키)·prep(모양만)만 받아요. pack은 그대로 넘기고 앱이 cleanPack으로 검사해요. .txt는 글 그대로 받아요 (lib.js:186-206)."
+   ],
+   "ev": "lib.js:1-325",
+   "tests": "node lib.js"
+  },
+  {
+   "id": "adlib",
+   "layer": "pure",
+   "x": 777,
+   "y": 372,
+   "w": 194,
+   "h": 68,
+   "title": "adlib.js",
+   "sub": "459줄 · 대본 밖 말 모으기",
+   "lines": 459,
+   "role": "인식 결과를 이어 붙인 '테이프'에서 대본이 마지막으로 맞은 뒤 들은 말을 애드리브로 잡아요. DOM·저장소를 직접 안 써요.",
+   "exports": [
+    "collector",
+    "cleanAi",
+    "readSegs",
+    "summary",
+    "insertAfter",
+    "head",
+    "addText"
+   ],
+   "facts": [
+    "최근 50개만 두고, 한 항목 text·raw는 2000자, 앞뒤 문장은 400자까지예요.",
+    "AI 정리는 애드리브마다 앞 문장·들은 말·뒤 문장만 보내고 대본 전체는 안 보내요."
+   ],
+   "ev": "adlib.js:76-197",
+   "tests": "node adlib.js"
+  },
+  {
+   "id": "compare",
+   "layer": "pure",
+   "x": 986,
+   "y": 372,
+   "w": 194,
+   "h": 68,
+   "title": "compare.js",
+   "sub": "153줄 · 대본↔들은 말 비교",
+   "lines": 153,
+   "role": "연습 때 대본과 실제로 한 말을 낱말 LCS로 맞춰 빼먹음·더함·바꿔 말함을 가르고, 되풀이되면 수정 제안과 '막힌 낱말'을 만들어요.",
+   "exports": [
+    "align",
+    "swaps",
+    "suggest",
+    "hardWords",
+    "applyReplace",
+    "packSays",
+    "readSays",
+    "addSays",
+    "compareRun"
+   ],
+   "facts": [
+    "align: 이어진 -와 +가 양쪽 1~4낱말이면 '~'(바꿔 말함), 아니면 -와 +를 각각 한 곳으로 세요.",
+    "suggest: 가장 최근 연습의 바꿔 말함이 그 연습까지 이어서 2회 이상 나왔거나 한 연습에서 3번 이상이면 제안해요.",
+    "hardWords: 대본 낱말 하나를 다른 말로 바꿔 말한 연습이 2회 이상이면 막힌 낱말이에요. 바꿔 말한 말 많은 순 3개가 추천이에요.",
+    "연습 한 번은 대본·들은 말을 합쳐 12000자(SAY_MAX)까지 저장해요(구간이 30개를 넘으면 구간당 최소 200자라 더 늘 수 있어요). LCS 표(Uint16Array)가 넘치지 않는 건 구간별 상한(최대 6000자) 덕이에요 (compare.js:94-99)."
+   ],
+   "ev": "compare.js:1-153",
+   "tests": "node compare.js"
+  },
+  {
+   "id": "qa",
+   "layer": "pure",
+   "x": 150,
+   "y": 456,
+   "w": 194,
+   "h": 68,
+   "title": "qa.js",
+   "sub": "274줄 · 질문 판정",
+   "lines": 274,
+   "role": "들은 질문을 준비된 질문과 견주는 계산(e5 벡터 + 음절 bigram), 질문 팩 검사, e5 모델 불러오기예요.",
+   "exports": [
+    "rank",
+    "confidence",
+    "scriptHits",
+    "cleanPack",
+    "prepare",
+    "packHash",
+    "loadModel",
+    "modelCached",
+    "embed",
+    "embedAll",
+    "setup"
+   ],
+   "facts": [
+    "점수 = (질문 문장들 중 코사인 최댓값) + 0.1 × (음절 bigram 겹침 최댓값). 모델이 없으면 음절 비교만 써요.",
+    "confidence: 1등 ≥ 0.95 이고 2등과 ≥ 0.07 차이면 sure(자동 카드), 0.92 미만이거나 차이 < 0.02면 low(확신 낮음).",
+    "cleanPack이 AI·붙여넣기 답을 믿지 않고 다시 맞춰요(질문 60, 바꿔 묻는 말 12, 답 6줄, 키워드 4).",
+    "scriptHits: 질문의 음절 조각이 많이 든 대본 문장 n개('해당 없음 · 관련 대본 구간 보기').",
+    "모델 revision을 코드에 고정하고 transformers의 주소 규칙을 바꿔 'main'을 묻는 요청도 고정 revision으로 보내요 (qa.js:145)."
+   ],
+   "ev": "qa.js:1-274",
+   "tests": "node qa.js"
+  },
+  {
+   "id": "claude",
+   "layer": "pure",
+   "x": 359,
+   "y": 456,
+   "w": 194,
+   "h": 68,
+   "title": "claude.js",
+   "sub": "731줄 · Claude API · 프롬프트",
+   "lines": 731,
+   "role": "키가 있으면 브라우저에서 Anthropic API를 직접 스트리밍으로 부르고, 없으면 같은 프롬프트를 복사하게 해요. 모든 AI 답은 앱이 다시 검사해요.",
+   "exports": [
+    "callClaude",
+    "keyStore",
+    "keyOk",
+    "qaPrompt",
+    "scriptPrompt",
+    "editPrompt",
+    "prepPrompt",
+    "suggestAlts",
+    "adlibPrompt",
+    "coachPrompt",
+    "cleanPrep",
+    "parseCoach"
+   ],
+   "facts": [
+    "기본은 claude-opus-5-5(effort medium)이고 질문 만들기·대본 쓰기·고치기·발표 준비에 써요. 애드리브 정리·AI 코칭은 같은 모델에 effort low예요. '다른 말'만 claude-haiku-5-5(effort low, 폴백 없음)예요 (claude.js:7-9, 345, 432).",
+    "헤더: x-api-key(사용자 키), anthropic-version 2023-06-01, anthropic-dangerous-direct-browser-access: true, 서버 폴백 베타 헤더 (466-470).",
+    "키는 서버를 안 거치고 기본은 이 탭(sessionStorage)에만, '이 기기에 기억'을 켜면 localStorage에 둬요.",
+    "구조화 출력(JSON 스키마)을 쓰고, 답은 parseJson이 코드 블록·처음 {…마지막 } 구간을 찾아 cleanPack·cleanPrep·cleanAlts·cleanAi로 거르는 걸 거쳐요."
+   ],
+   "ev": "claude.js:1-731",
+   "tests": "node claude.js (fetch를 흉내 낸 확인)"
+  },
+  {
+   "id": "jev",
+   "layer": "pure",
+   "x": 568,
+   "y": 456,
+   "w": 194,
+   "h": 68,
+   "title": "jev.js",
+   "sub": "121줄 · JEV 모드(실험)",
+   "lines": 121,
+   "role": "WebGPU 기기에서만 도는 실험용 재판정이에요. e5 후보 5개 + '해당 없음'을 Kev-0.6B가 다시 골라요. 기본 꺼짐이에요.",
+   "exports": [
+    "gpuOk",
+    "jevCached",
+    "loadJev",
+    "closeJev",
+    "rerank",
+    "sequence",
+    "softmax"
+   ],
+   "facts": [
+    "워커로 분리한 이유: e5와 ONNX Runtime을 같이 쓰면 WebGPU 오류 한 번에 e5 판정까지 멈췄다고 주석에 적혀 있어요.",
+    "2초(TIMEOUT) 안에 답이 없거나 오류면 워커를 닫고 e5 결과만 써요 (app.js:1748-1754).",
+    "test.sh의 시험 목록에는 jev가 없어요. 자체 확인은 있어서 node jev.js로는 돌려요."
+   ],
+   "ev": "jev.js:1-121",
+   "tests": "node jev.js (test.sh 목록 밖)"
+  },
+  {
+   "id": "jevw",
+   "layer": "pure",
+   "x": 777,
+   "y": 456,
+   "w": 194,
+   "h": 68,
+   "title": "jev-worker.js",
+   "sub": "39줄 · Kev 실행 워커",
+   "lines": 39,
+   "role": "transformers로 Kev 설정·토크나이저·모델(q4f16, WebGPU)을 불러와 판정 요청마다 </opt> 자리 logit의 softmax 확률을 돌려줘요.",
+   "facts": [
+    "요청은 promise 줄로 하나씩 처리해요. 그래서 멈춘 판정 뒤의 판정도 모두 늦어져요.",
+    "자체 확인이 없어요. logits 모양은 모델 파일이 있어야 확인할 수 있어서 미확인이에요."
+   ],
+   "ev": "jev-worker.js:1-39"
+  },
+  {
+   "id": "slides",
+   "layer": "pure",
+   "x": 986,
+   "y": 456,
+   "w": 194,
+   "h": 68,
+   "title": "slides.js",
+   "sub": "189줄 · 발표자료 읽기",
+   "lines": 189,
+   "role": "PPTX(ZIP 속 XML)와 PDF(pdf.js)에서 슬라이드마다 제목·본문·발표자 노트를 뽑아 개요 한 줄씩 만들어요. 자료는 이 기기 안에서만 읽어요.",
+   "exports": [
+    "slidesFrom",
+    "pptxSlides",
+    "pdfSlides",
+    "pdfPageSlide",
+    "outlineLines",
+    "topicOf",
+    "zipEntries",
+    "zipRead"
+   ],
+   "facts": [
+    "ZIP은 끝에서 거꾸로 EOCD를 찾아 가운데 디렉터리를 읽고, 저장(0)과 deflate(8)만 풀어요. ZIP64·암호는 지원하지 않아요.",
+    "슬라이드 순서는 presentation.xml의 sldIdLst와 관계 파일로 정하고, 못 읽으면 slideN.xml 번호 순서예요.",
+    "PDF는 글 조각의 위치·크기로 줄을 묶고, 위쪽 세 줄 중 가장 큰 글자가 중앙값의 1.2배 이상이면 그 줄을 제목으로(아니면 첫 줄) 봐요. 회전된 쪽·스캔본은 처리하지 않고, PDF에는 발표자 노트가 없어요.",
+    "숨긴 슬라이드(show=0)도 가리지 않고 읽어요. SmartArt·그림 속 글은 읽지 않아요. 60MB를 넘으면 거절해요."
+   ],
+   "ev": "slides.js:1-189",
+   "tests": "node slides.js"
+  },
+  {
+   "id": "vendor",
+   "layer": "ext",
+   "x": 150,
+   "y": 578,
+   "w": 420,
+   "h": 64,
+   "title": "vendor/ · transformers.js · onnxruntime-web",
+   "sub": "transformers 4.3.1 · ORT 1.31.0-dev · wasm 2쌍 41MB",
+   "role": "브라우저에서 바로 쓰는 외부 라이브러리 사본(약 42MB)이에요. 판정 모델 실행에 써요.",
+   "facts": [
+    "@huggingface/transformers 4.3.1(transformers.min.js 586KB, Apache-2.0).",
+    "onnxruntime-web 1.31.0-dev.20260914(.wasm 14MB + asyncify 27MB 두 쌍). 기기마다 한 쌍만 받아요.",
+    "저장소에 그대로 들어 있고 서비스 워커가 VENDOR 캐시에 한 번 받으면 다시 안 받아요.",
+    "출처와 sha256은 vendor/VERSIONS.txt에 적혀 있어요."
+   ],
+   "ev": "vendor/VERSIONS.txt"
+  },
+  {
+   "id": "pdfjs",
+   "layer": "ext",
+   "x": 584,
+   "y": 578,
+   "w": 260,
+   "h": 64,
+   "title": "vendor/pdfjs",
+   "sub": "pdfjs-dist 4.10.38 · 1.7MB",
+   "role": "PDF 발표자료의 글만 뽑아요. PDF를 올릴 때만 동적으로 불러와요.",
+   "facts": [
+    "isEvalSupported: false, disableFontFace: true로 열어요 (slides.js:109).",
+    "미리 받기 목록에는 없고 처음 쓸 때 받아서 쌓아요. 오프라인에서 PDF를 처음 올리면 실패할 수 있어요."
+   ],
+   "ev": "slides.js:130-136; vendor/VERSIONS.txt:24"
+  },
+  {
+   "id": "models",
+   "layer": "ext",
+   "x": 858,
+   "y": 578,
+   "w": 322,
+   "h": 64,
+   "title": "기기 안 모델 (저장소 밖)",
+   "sub": "e5-small q8 ~135MB · Kev-0.6B q4f16 ~340MB",
+   "role": "기기마다 Hugging Face에서 한 번 받아 Cache Storage(transformers-cache)에 둬요. 질문 판정은 모두 이 기기 안에서 돌아요.",
+   "facts": [
+    "Xenova/multilingual-e5-small(q8, revision 761b726d…, MIT).",
+    "onnx-community/kev-0.6b-ONNX(q4f16, revision 5a827091…, Apache-2.0, WebGPU, JEV 모드에서만).",
+    "받기를 누르거나, 이미 받아 둔 게 있을 때만 발표 화면에서 불러와요. 없으면 받지 않아요."
+   ],
+   "ev": "qa.js:4-6; jev.js:8-11"
+  },
+  {
+   "id": "anthropic",
+   "layer": "net",
+   "x": 150,
+   "y": 690,
+   "w": 330,
+   "h": 64,
+   "title": "api.anthropic.com",
+   "sub": "Messages API · POST 스트리밍 · 사용자 키",
+   "role": "AI 기능을 쓸 때만, 키가 있고 버튼을 눌렀을 때만 가요. 자동 호출은 없어요.",
+   "facts": [
+    "질문 만들기=대본 전체+주제·청중, 대본 쓰기·고치기=개요·참고자료·대본, 발표 준비=문장과 키워드, 다른 말=고른 말과 그 문장(앞뒤 200자), 애드리브 정리=애드리브와 앞뒤 문장(각 400자), AI 코칭=구간 번호·글자 수·잰 숫자만(대본 글과 목소리는 안 보내요)."
+   ],
+   "ev": "claude.js:452-516; index.html:6"
+  },
+  {
+   "id": "hf",
+   "layer": "net",
+   "x": 494,
+   "y": 690,
+   "w": 330,
+   "h": 64,
+   "title": "huggingface.co · *.hf.co",
+   "sub": "모델 파일 내려받기 (기기마다 1회)",
+   "role": "판정 모델을 받을 때만 가요. 질문과 대본은 안 보내요.",
+   "facts": [
+    "revision이 고정돼 있어요. e5는 '모델 받기'를 누르거나 이미 받아 둔 게 있을 때, JEV는 'JEV 모델 받기'를 누를 때예요."
+   ],
+   "ev": "qa.js:135-156; jev.js:64-70"
+  },
+  {
+   "id": "speechsrv",
+   "layer": "net",
+   "x": 838,
+   "y": 690,
+   "w": 342,
+   "h": 64,
+   "title": "Google · Apple 음성 서버",
+   "sub": "브라우저 내장 인식기가 직접 보냄",
+   "role": "말소리를 글자로 바꾸려고 Chrome은 Google, Safari는 Apple 서버로 보내요. 앱의 fetch가 아니라 브라우저 기능이에요.",
+   "facts": [
+    "그래서 CSP의 connect-src에 안 나와요. 앱에서 막을 수 없는 부분이라 메뉴의 '데이터가 가는 곳'에 따로 안내해요."
+   ],
+   "ev": "index.html:790"
+  }
+ ],
+ "edges": [
+  {
+   "f": "index",
+   "t": "app",
+   "k": "import",
+   "l": "script type=module"
+  },
+  {
+   "f": "index",
+   "t": "match",
+   "k": "global",
+   "l": "script (먼저)"
+  },
+  {
+   "f": "index",
+   "t": "fonts",
+   "k": "use",
+   "l": "link"
+  },
+  {
+   "f": "app",
+   "t": "match",
+   "k": "global",
+   "l": "전역 함수"
+  },
+  {
+   "f": "app",
+   "t": "shrink",
+   "k": "import"
+  },
+  {
+   "f": "app",
+   "t": "check",
+   "k": "import"
+  },
+  {
+   "f": "app",
+   "t": "lib",
+   "k": "import"
+  },
+  {
+   "f": "app",
+   "t": "adlib",
+   "k": "import"
+  },
+  {
+   "f": "app",
+   "t": "compare",
+   "k": "import"
+  },
+  {
+   "f": "app",
+   "t": "slides",
+   "k": "import"
+  },
+  {
+   "f": "app",
+   "t": "qa",
+   "k": "import"
+  },
+  {
+   "f": "app",
+   "t": "claude",
+   "k": "import"
+  },
+  {
+   "f": "app",
+   "t": "jev",
+   "k": "import"
+  },
+  {
+   "f": "shrink",
+   "t": "lib",
+   "k": "import"
+  },
+  {
+   "f": "adlib",
+   "t": "lib",
+   "k": "import"
+  },
+  {
+   "f": "claude",
+   "t": "qa",
+   "k": "import"
+  },
+  {
+   "f": "claude",
+   "t": "adlib",
+   "k": "import"
+  },
+  {
+   "f": "claude",
+   "t": "check",
+   "k": "import"
+  },
+  {
+   "f": "jev",
+   "t": "jevw",
+   "k": "dynamic",
+   "l": "new Worker"
+  },
+  {
+   "f": "jevw",
+   "t": "qa",
+   "k": "import"
+  },
+  {
+   "f": "jevw",
+   "t": "jev",
+   "k": "import"
+  },
+  {
+   "f": "qa",
+   "t": "vendor",
+   "k": "dynamic",
+   "l": "동적 import"
+  },
+  {
+   "f": "jevw",
+   "t": "vendor",
+   "k": "dynamic"
+  },
+  {
+   "f": "slides",
+   "t": "pdfjs",
+   "k": "dynamic",
+   "l": "PDF일 때만"
+  },
+  {
+   "f": "app",
+   "t": "p_speech",
+   "k": "use"
+  },
+  {
+   "f": "app",
+   "t": "p_audio",
+   "k": "use"
+  },
+  {
+   "f": "app",
+   "t": "p_store",
+   "k": "use"
+  },
+  {
+   "f": "app",
+   "t": "p_file",
+   "k": "use"
+  },
+  {
+   "f": "app",
+   "t": "sw",
+   "k": "use",
+   "l": "register"
+  },
+  {
+   "f": "sw",
+   "t": "p_sw",
+   "k": "use"
+  },
+  {
+   "f": "slides",
+   "t": "p_file",
+   "k": "use",
+   "l": "DecompressionStream"
+  },
+  {
+   "f": "qa",
+   "t": "models",
+   "k": "use",
+   "l": "Cache 확인"
+  },
+  {
+   "f": "jevw",
+   "t": "models",
+   "k": "use"
+  },
+  {
+   "f": "vendor",
+   "t": "p_gpu",
+   "k": "use"
+  },
+  {
+   "f": "jevw",
+   "t": "p_gpu",
+   "k": "use"
+  },
+  {
+   "f": "claude",
+   "t": "anthropic",
+   "k": "net",
+   "l": "HTTPS 스트리밍"
+  },
+  {
+   "f": "qa",
+   "t": "hf",
+   "k": "net",
+   "l": "모델 받기"
+  },
+  {
+   "f": "jev",
+   "t": "hf",
+   "k": "net"
+  },
+  {
+   "f": "p_speech",
+   "t": "speechsrv",
+   "k": "net",
+   "l": "브라우저가 직접"
+  }
+ ],
+ "kinds": [
+  {
+   "k": "import",
+   "name": "가져오기(import)",
+   "on": true
+  },
+  {
+   "k": "dynamic",
+   "name": "동적 불러오기·워커",
+   "on": true
+  },
+  {
+   "k": "global",
+   "name": "전역 스크립트",
+   "on": true
+  },
+  {
+   "k": "use",
+   "name": "브라우저 기능·저장 사용",
+   "on": true
+  },
+  {
+   "k": "net",
+   "name": "네트워크",
+   "on": true
+  }
+ ],
+ "flows": [
+  {
+   "id": "f1",
+   "name": "발표 중: 읽는 위치 따라가기",
+   "desc": "마이크로 들은 말이 대본 위 어디인지 정해서 읽는 줄을 옮기고, 0.5초마다 시간을 갱신해요.",
+   "steps": [
+    {
+     "m": "app",
+     "t": "마이크 단추 → start(): 처음 한 번 initRec()가 new SpeechRecognition(), lang ko-KR, continuous, interimResults를 설정해요.",
+     "ev": "app.js:156, 215-220, 298-349"
+    },
+    {
+     "m": "p_speech",
+     "t": "브라우저 인식기가 중간·확정 결과를 내요. 소리는 Chrome=Google, Safari=Apple 서버로 가요.",
+     "ev": "브라우저 기능"
+    },
+    {
+     "m": "app",
+     "t": "onresult: 바뀐 결과만 note()로 기록하고, 확정 말은 그때의 구간(tx)에 모으고, 전체 말을 norm()해 sessionNorm에 넣어요. 질의응답 중이면 onQuestion만 부르고 끝내요.",
+     "ev": "app.js:215-286"
+    },
+    {
+     "m": "match",
+     "t": "onHeard → follow(S, A, h, cur, pending, approx): 들은 말 끝 12음절을 [cur-60, cur+150] 구간과 편집 거리로 맞춰요(locate). 못 찾으면 키워드 2개로 어림해요(anchorHit).",
+     "ev": "match.js:80, 157, 177"
+    },
+    {
+     "m": "match",
+     "t": "결과 how는 voice(즉시 이동), wait(먼 위치라 다음 결과에서 확인), anchor(점선 표시), ''(못 찾음)이에요.",
+     "ev": "match.js:177"
+    },
+    {
+     "m": "app",
+     "t": "render(): 읽은 낱말 .r, 지금 낱말 .c, 지금 문장 .cur 클래스를 붙이고 지금 줄을 화면 위 1/3에 둬요. 위치 단위는 '정규화 글자 오프셋'이라 띄어쓰기·문장부호에 강해요.",
+     "ev": "app.js:104-137"
+    },
+    {
+     "m": "app",
+     "t": "0.5초 틱: 경과·초과 예상·진행 막대, 대본 밖(마지막 일치 뒤 3초 넘게 말함) 판정, 자동 줄이기, 점검 누적, 남은 시간 알림을 갱신해요.",
+     "ev": "app.js:448-523"
+    },
+    {
+     "m": "app",
+     "t": "onend: 듣는 중이면 다시 시작해요(오류 뒤엔 1초 쉼). 4초 넘게 못 켜면 마이크 단추가 '다시 듣기'로 바뀌어요.",
+     "ev": "app.js:266-276, 461, 1436"
+    }
+   ]
+  },
+  {
+   "id": "f2",
+   "name": "질문 판정 (Q&A)",
+   "desc": "청중 질문을 따라 말하면 준비한 질문 중 가장 가까운 것을 골라 답 카드를 띄워요. 판정은 모두 기기 안에서 해요.",
+   "steps": [
+    {
+     "m": "app",
+     "t": "발표 화면에 들어가면 prepareTalk가 modelCached()로 e5 파일이 있는지 봐요. 있을 때만 loadModel()을 불러요(없으면 받지 않아요).",
+     "ev": "app.js:1623-1629"
+    },
+    {
+     "m": "qa",
+     "t": "loadModel: vendor/transformers.min.js를 동적 import하고 setup(env, REV)로 revision을 고정해 feature-extraction 파이프라인을 만들어요.",
+     "ev": "qa.js:135-156"
+    },
+    {
+     "m": "qa",
+     "t": "질문 벡터: 질문 원문과 바꿔 묻는 말마다 'query: ' + 글을 e5로 계산해요(4문장씩). 결과는 ls.vec에 해시+REV로 캐시해요.",
+     "ev": "app.js:1585-1600; qa.js:170"
+    },
+    {
+     "m": "app",
+     "t": "질문 듣기를 누르면 말하는 동안 음절 bigram rank로 후보 3개를 계속 갱신해요(모델 없이).",
+     "ev": "app.js:1707-1730"
+    },
+    {
+     "m": "qa",
+     "t": "두 번째 누름 또는 채팅 Enter → judge(): embed(질문) → rank(): 점수 = 코사인 최댓값 + 0.1 × bigram 최댓값.",
+     "ev": "app.js:1739-1741; qa.js:51-77"
+    },
+    {
+     "m": "jev",
+     "t": "JEV 모드 + WebGPU면 e5 상위 5개와 '해당 없음'을 Kev가 다시 골라요. 2초 안에 답이 없으면 워커를 닫고 e5 결과만 써요.",
+     "ev": "app.js:1743-1756; jev.js:64-85"
+    },
+    {
+     "m": "qa",
+     "t": "confidence: 1등 ≥ 0.95 + 격차 ≥ 0.07이면 sure, 0.92 미만이거나 격차 < 0.02면 '확신 낮음'. 자동 열기는 기본 꺼짐이에요.",
+     "ev": "qa.js:72-77"
+    },
+    {
+     "m": "app",
+     "t": "chips → openCard: 핵심 키워드·답·근거와 다른 후보를 보여요. '해당 없음'은 showHits(scriptHits)로 관련 대본 문장을 보여 주고, 누르면 그 문장으로 돌아가요. 모델이 없으면 '글자 비교로 골랐어요'로 표시해요.",
+     "ev": "app.js:1784-1862"
+    }
+   ]
+  },
+  {
+   "id": "f3",
+   "name": "연습 → 결과 → 비교 → 제안",
+   "desc": "연습을 마치면 구간 시간과 말 빠르기를 보여 주고, 대본과 실제로 한 말을 맞춰서 수정 제안과 막힌 낱말을 만들어요.",
+   "steps": [
+    {
+     "m": "app",
+     "t": "정지 → stop() → saveRun: buildRun(말한 시간 20초 미만이면 저장 안 함) → upsertRun(최근 5회) → sk('runs').",
+     "ev": "app.js:900-924; check.js:389-405"
+    },
+    {
+     "m": "compare",
+     "t": "구간마다 [그때 보인 대본, 들은 확정 말]을 packSays로 자르고 addSays로 sk('says')에 둬요(최근 5회, 한 연습 12000자).",
+     "ev": "app.js:921; compare.js:94-110"
+    },
+    {
+     "m": "check",
+     "t": "openCheck → renderCheck: statCards(걸린 시간·말 빠르기·대본 밖) + secRows(구간 막대: 기대 띠, 걸린 시간, 목표 눈금) + tips(다음에 해 볼 것 3개).",
+     "ev": "app.js:1031-1091; check.js:443-508"
+    },
+    {
+     "m": "compare",
+     "t": "renderCompare: 연습마다 align(낱말 LCS) → '=', '-', '+', '~'. 4번째 카드·구간 단추·비교 글(취소선/색 바탕/밑줄)과 회차별 시간 막대를 그려요.",
+     "ev": "app.js:950-1021; compare.js:13-37"
+    },
+    {
+     "m": "compare",
+     "t": "suggest: 가장 최근 연습의 바꿔 말함이 이어서 2회 이상(또는 한 연습 3번)이면 '대본을 이렇게 바꿀까요?'를 띄워요.",
+     "ev": "compare.js:41-63"
+    },
+    {
+     "m": "app",
+     "t": "바꾸기 → applySuggest: applyReplace → snapshot('연습 제안 반영 전') → setText → snapshot('연습 제안 반영'). 그대로 두기는 sk('sugIgnore')에 키만 더해요.",
+     "ev": "app.js:985, 1011-1021"
+    },
+    {
+     "m": "compare",
+     "t": "hardWords: 낱말 하나를 두 번 이상의 연습에서 바꿔 말했으면 편집 카드에 점선 밑줄이 생기고, 누르면 바꿔 말한 말이 추천으로 떠요('추천 안 함'은 hardIgnore).",
+     "ev": "app.js:2306-2313, 2473-2501; compare.js:68-83"
+    }
+   ]
+  },
+  {
+   "id": "f4",
+   "name": "발표자료 → 개요 → 대본",
+   "desc": "PPTX·PDF를 올리면 슬라이드마다 한 줄씩 개요를 채우고, AI가 대본 초안을 써요.",
+   "steps": [
+    {
+     "m": "app",
+     "t": "#slideFile 선택이나 끌어놓기 → takeSlides(file).",
+     "ev": "app.js:2699-2729"
+    },
+    {
+     "m": "slides",
+     "t": "slidesFrom: 60MB 넘으면 거절, 확장자 .pdf나 MIME application/pdf가 아니면 PPTX로 봐요.",
+     "ev": "slides.js:130-139"
+    },
+    {
+     "m": "slides",
+     "t": "PPTX: zipEntries(EOCD → 가운데 디렉터리) → slideOrder(sldIdLst) → zipRead(DecompressionStream) → slideFromXml(제목 자리·본문) + slideNotes(발표자 노트).",
+     "ev": "slides.js:7-86"
+    },
+    {
+     "m": "pdfjs",
+     "t": "PDF: pdf.min.mjs를 동적 import하고 workerSrc를 지정한 뒤 쪽마다 getTextContent → pdfPageSlide(같은 줄 묶기, 가장 큰 글자를 제목으로).",
+     "ev": "slides.js:90-137"
+    },
+    {
+     "m": "slides",
+     "t": "outlineLines로 슬라이드마다 한 줄을 '개요' 칸에 넣고, 주제 칸이 비었으면 topicOf로 채워요. 글이 하나도 없으면 거절해요.",
+     "ev": "slides.js:124-127; app.js:2716"
+    },
+    {
+     "m": "claude",
+     "t": "'새로 쓰기': scriptPrompt → 키가 있으면 callClaude(스트리밍), 없으면 프롬프트 복사 → 챗봇 → 붙여넣기. 두 길 모두 같은 done 콜백으로 가요.",
+     "ev": "app.js:2806-2877; claude.js:452-516"
+    },
+    {
+     "m": "app",
+     "t": "showRes: cleanScript로 다듬고 예상 시간과 비교를 보여 줘요 → '적용' → snapshot('AI 적용 전') → setText.",
+     "ev": "app.js:2745, 2859-2877, 2897-2910"
+    }
+   ]
+  },
+  {
+   "id": "f5",
+   "name": "늦어질 때 줄이기",
+   "desc": "발표 준비(AI)가 있으면 원본·조금 짧게·핵심만 중에 고르거나, 발표 중 늦으면 앱이 자동으로 줄여요.",
+   "steps": [
+    {
+     "m": "app",
+     "t": "전제: AI '발표 준비' 결과 sk('prep')가 지금 대본과 맞아야 해요(prepFits). 없으면 단계 버튼이 잠겨요.",
+     "ev": "app.js:2792"
+    },
+    {
+     "m": "shrink",
+     "t": "units(): 문단 → 문장(top 0/1/2, 꼭 말할 문장은 2), 600자 넘는 문단은 약 300자 조각, 150자 미만은 묶음.",
+     "ev": "shrink.js:18-45"
+    },
+    {
+     "m": "app",
+     "t": "편집 화면: 세그먼트 → setShrinkMode(modeLevels) → shr.pre, 스위치 → shr.auto. 상태는 sk('shrink')에 {on, auto, mode, h, pt, lv, asked, pre}로 저장해요.",
+     "ev": "app.js:551-685"
+    },
+    {
+     "m": "app",
+     "t": "틱: listening && target && shr.auto && U이면 autoShrink. 지금 단위가 바뀔 때만 계산해요.",
+     "ev": "app.js:484, 609"
+    },
+    {
+     "m": "shrink",
+     "t": "plan(): 지금 위치 300자 안은 그대로 두고, need = 경과 + 남은 글자/속도 − 목표 + 10초를 덜 중요한 단위부터 줄여서 채워요.",
+     "ev": "shrink.js:117-135"
+    },
+    {
+     "m": "app",
+     "t": "setLevels: remap으로 읽던 자리를 유지하고 show()+render()로 다시 그려요. 줄인 문단 위에 알약과 '원래 대본 보기'가 생겨요.",
+     "ev": "app.js:615-640, 714-730"
+    }
+   ]
+  },
+  {
+   "id": "f6",
+   "name": "편집: 대본이 바뀔 때",
+   "desc": "카드에서 고쳐도, AI가 바꿔도 같은 길을 지나서 저장되고 버전이 남아요.",
+   "steps": [
+    {
+     "m": "app",
+     "t": "카드 글칸 입력 → cardInput: 그 문단 자리(cardSpan)만 숨은 #text에 끼워 넣어요.",
+     "ev": "app.js:2403-2426"
+    },
+    {
+     "m": "app",
+     "t": "textChanged: 들어보기 멈춤, 고치기 전 기록 보관, save(sk('script')) — 실패하면 오래된 버전부터 지우고 재시도 — 위치 0, resetTalk(0), updEst, showEmpty(→renderCards).",
+     "ev": "app.js:1396-1411"
+    },
+    {
+     "m": "app",
+     "t": "대본을 바꾸는 다른 길(AI 적용, 되돌리기, 다른 말, 막힌 낱말, 애드리브, 연습 제안)은 먼저 snapshot()을 불러요. 버전을 못 남기면(NOKEEP) 바꾸지 않아요.",
+     "ev": "app.js:2537-2631"
+    },
+    {
+     "m": "lib",
+     "t": "addVersion: 최대 30개, 빈 대본이나 맨 앞과 같으면 null. 버전마다 대본 전체를 저장해요.",
+     "ev": "lib.js:137-143"
+    }
+   ]
+  },
+  {
+   "id": "f7",
+   "name": "요청 분기 (서비스 워커)",
+   "desc": "오프라인에서도 열리도록 요청 종류마다 캐시 전략이 달라요.",
+   "steps": [
+    {
+     "m": "sw",
+     "t": "GET이 아니거나 이 폴더(scope) 밖이면 손대지 않아요(Anthropic·Hugging Face는 그대로 통과).",
+     "ev": "sw.js:25-28"
+    },
+    {
+     "m": "sw",
+     "t": "화면 이동: 네트워크 먼저(cache:'no-cache'), 3초 넘거나 5xx면 저장한 화면.",
+     "ev": "sw.js:29-34"
+    },
+    {
+     "m": "sw",
+     "t": "fonts/·vendor/: 각자 캐시 먼저, 없으면 받아서 저장(한 번 받으면 다시 안 받아요). guide/·icons/·manifest: 저장본을 바로 주고 뒤에서 갱신.",
+     "ev": "sw.js:36-43"
+    },
+    {
+     "m": "sw",
+     "t": "?v= 붙은 파일은 CACHE 먼저. 그 밖은 캐시 없이 fetch. net()은 status 200·basic·리다이렉트 아님일 때만 cache.put.",
+     "ev": "sw.js:19-23, 44-46"
+    },
+    {
+     "m": "sw",
+     "t": "새 버전: install이 새 이름의 캐시에 SHELL을 미리 받고, 앱 탭이 모두 닫힌 뒤에 켜져서 activate가 옛 livescript-* 캐시를 지워요.",
+     "ev": "sw.js:11-16"
+    }
+   ]
+  }
+ ],
+ "storage": [
+  {
+   "k": "ls.lib",
+   "m": "local",
+   "s": "기기",
+   "d": "대본 보관함 {cur: 지금 대본 id, list: [{id, name, src}]}. 읽을 때 id 형식(\\w+)과 이름 40자를 검사해요.",
+   "w": "app.js:31-40"
+  },
+  {
+   "k": "sk('script')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "대본 글. 카드에서 고치면 바로 저장해요.",
+   "w": "app.js:1401, 2132"
+  },
+  {
+   "k": "sk('cur')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "읽는 위치(정규화 글자 오프셋). 대본이 바뀌면 0.",
+   "w": "app.js:95, 114"
+  },
+  {
+   "k": "sk('target')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "목표 발표 시간(분). 0이면 키를 지워요.",
+   "w": "app.js:528"
+  },
+  {
+   "k": "sk('talk')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "이어 하던 발표 상태(t0, onSec, matched, acc, hs, rd, tx, cues …). 듣는 동안 0.5초마다 써요.",
+   "w": "app.js:430-431"
+  },
+  {
+   "k": "sk('runs')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "발표 점검 기록 최근 5회(구간을 배열로 줄여 8000자 미만). AI 코칭 결과도 여기에 붙어요.",
+   "w": "app.js:919; check.js:359"
+  },
+  {
+   "k": "sk('says')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "연습마다 구간별 [그때 보인 대본, 실제 들은 말]. 비교·수정 제안·막힌 낱말에 써요(최근 5회).",
+   "w": "app.js:921, 952"
+  },
+  {
+   "k": "sk('sugIgnore')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "'그대로 두기'나 이미 바꾼 수정 제안 키 목록.",
+   "w": "app.js:985, 1017"
+  },
+  {
+   "k": "sk('shrink')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "줄이기 상태 {on, auto, mode, h, pt, lv, asked, pre}. 예시 대본은 {on:true}.",
+   "w": "app.js:555-569"
+  },
+  {
+   "k": "sk('prep')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "AI 발표 준비 결과 {h: 대본 해시, t, paras, kw, n}. 읽을 때 모양을 다시 검사해요.",
+   "w": "app.js:2770-2789"
+  },
+  {
+   "k": "sk('must')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "꼭 말할 문장(글 그대로, 최대 200개). 줄일 때도 남아요.",
+   "w": "app.js:2302"
+  },
+  {
+   "k": "sk('hardIgnore')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "'추천 안 함'을 누른 막힌 낱말 키.",
+   "w": "app.js:2304"
+  },
+  {
+   "k": "sk('qaInfo')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "발표 정보 {topic, audience, goal, tone, outline, refs, n}. 올린 슬라이드의 개요 줄도 여기에 저장돼요.",
+   "w": "app.js:1914, 2687"
+  },
+  {
+   "k": "sk('pack')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "Q&A 질문 팩(질문·바꿔 묻는 말·답·핵심 키워드·근거).",
+   "w": "app.js:2062"
+  },
+  {
+   "k": "sk('vers')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "버전 목록 [{t, label, src, text}], 최신이 앞, 최대 30개. 버전마다 대본 전체를 저장해요.",
+   "w": "app.js:2538; lib.js:137"
+  },
+  {
+   "k": "sk('adlib')",
+   "m": "local",
+   "s": "대본마다",
+   "d": "마지막 발표의 애드리브 목록(최근 50개).",
+   "w": "app.js:1255"
+  },
+  {
+   "k": "ls.rate",
+   "m": "local",
+   "s": "기기",
+   "d": "마지막으로 1분 넘게 말한 발표의 {s: 말한 초, m: 따라간 글자}. 예상 시간과 처음 말 속도에 써요.",
+   "w": "app.js:434"
+  },
+  {
+   "k": "ls.fs · ls.w",
+   "m": "local",
+   "s": "기기",
+   "d": "발표 글자 크기(16~64)와 글 폭.",
+   "w": "app.js:404, 2973"
+  },
+  {
+   "k": "ls.cue · ls.audio · ls.audioBlock",
+   "m": "local",
+   "s": "기기",
+   "d": "실시간 힌트 보기, 목소리 분석 선택, 분석이 막힌 브라우저 기록.",
+   "w": "app.js:736, 827-845"
+  },
+  {
+   "k": "ls.vec",
+   "m": "local",
+   "s": "기기",
+   "d": "질문 벡터 캐시 {hash, rev, b64}. 다시 계산할 수 있어서 저장 공간이 가득 차면 가장 먼저 지워요.",
+   "w": "app.js:24, 1593-1598"
+  },
+  {
+   "k": "ls.autoCard · ls.jev",
+   "m": "local",
+   "s": "기기",
+   "d": "답 카드 자동 열기, JEV 모드 켜짐(기본 꺼짐).",
+   "w": "app.js:1500, 1566"
+  },
+  {
+   "k": "ls.embLoading · ls.jevLoading",
+   "m": "local",
+   "s": "기기",
+   "d": "모델을 불러오는 중이라는 표시. 탭이 죽어 남으면 다음엔 자동으로 불러오지 않아요(crashed).",
+   "w": "app.js:1497-1534"
+  },
+  {
+   "k": "ls.key",
+   "m": "sess",
+   "s": "탭 (기억하면 기기)",
+   "d": "Anthropic API 키. 기본은 이 탭만(sessionStorage), '이 기기에 기억'을 켜면 localStorage.",
+   "w": "claude.js:11-22"
+  },
+  {
+   "k": "ls.coach",
+   "m": "sess",
+   "s": "탭",
+   "d": "점검 모드 read/practice/live. 새 탭은 늘 실전이라 전날 연습 모드가 교실 발표에 안 남아요.",
+   "w": "app.js:735, 802"
+  },
+  {
+   "k": "ls.log.<id> · ls.last.<id>",
+   "m": "sess",
+   "s": "탭",
+   "d": "이 탭의 인식 기록과, 대본을 고치기 직전 기록(내려받기용).",
+   "w": "app.js:1225, 1399"
+  },
+  {
+   "k": "ls.draft.<id>",
+   "m": "sess",
+   "s": "탭",
+   "d": "저장하지 않은 Q&A 질문 초안.",
+   "w": "app.js:1893"
+  },
+  {
+   "k": "livescript-v13",
+   "m": "cache",
+   "s": "기기",
+   "d": "앱 화면·모듈·manifest·아이콘·안내서 저장본. 이름은 ?v= 번호에서 만들어요.",
+   "w": "sw.js:4-5"
+  },
+  {
+   "k": "livescript-fonts-1 · livescript-vendor-1",
+   "m": "cache",
+   "s": "기기",
+   "d": "글꼴 조각과 vendor/ 파일(wasm 27MB·14MB 등). 한 번 받으면 다시 안 받아요. 번호를 직접 올려야 바뀌어요.",
+   "w": "sw.js:6-7, 39-40"
+  },
+  {
+   "k": "transformers-cache",
+   "m": "cache",
+   "s": "기기",
+   "d": "받아 둔 e5·Kev 모델 파일. 앱은 있는지만 확인하고 쓰기는 transformers.js가 해요.",
+   "w": "qa.js:159-162; jev.js:57-59"
+  }
+ ],
+ "net": [
+  {
+   "to": "api.anthropic.com/v1/messages",
+   "what": "Claude Messages API (POST, 스트리밍)",
+   "when": "키가 있고 AI 버튼을 눌렀을 때만 (질문 만들기, 대본 쓰기·고치기, 발표 준비, 다른 말, 애드리브 정리, AI 코칭). 자동 호출 없음.",
+   "data": "기능마다 달라요. 대본 글이 가는 기능과 숫자만 가는 기능(AI 코칭)을 구분해서 안내해요. 헤더에 사용자 키(x-api-key)."
+  },
+  {
+   "to": "huggingface.co · *.huggingface.co · *.hf.co",
+   "what": "판정 모델 파일 내려받기",
+   "when": "'모델 받기'를 눌렀을 때, 또는 이미 받아 둔 게 있어 발표 화면에서 불러올 때(없으면 받지 않음). 기기마다 1회.",
+   "data": "아무것도 안 보내요(파일만 받아요). e5 약 135MB, Kev 약 340MB, revision 고정."
+  },
+  {
+   "to": "Google · Apple 음성 서버",
+   "what": "말소리 → 글자 (브라우저 내장 인식기)",
+   "when": "마이크로 발표·질문 듣기를 할 때.",
+   "data": "말소리. 앱의 요청이 아니라 브라우저 기능이라 CSP에 안 나와요."
+  },
+  {
+   "to": "이 사이트 자신",
+   "what": "앱 파일, 글꼴, vendor, 예시 대본, 안내서",
+   "when": "열 때. 서비스 워커가 이 폴더 안 GET만 다뤄요.",
+   "data": "-"
+  },
+  {
+   "to": "localhost:8765 (개발·시험)",
+   "what": "python3 -m http.server",
+   "when": "개발과 화면 시험 때만.",
+   "data": "-"
+  }
+ ],
+ "csp": [
+  [
+   "default-src",
+   "'self'"
+  ],
+  [
+   "script-src",
+   "'self' 'wasm-unsafe-eval'"
+  ],
+  [
+   "style-src",
+   "'self' 'unsafe-inline'"
+  ],
+  [
+   "connect-src",
+   "'self' https://api.anthropic.com https://huggingface.co https://*.huggingface.co https://*.hf.co"
+  ],
+  [
+   "img-src",
+   "'self' data:"
+  ],
+  [
+   "font-src · worker-src",
+   "font-src는 default-src 'self'를 따르고, worker-src는 script-src('self' 'wasm-unsafe-eval')를 따라요(JEV·pdf.js 워커)"
+  ]
+ ],
+ "local": [
+  "발표자료 파일(PPTX·PDF): 이 기기 안에서만 읽어요. 뽑은 개요 글은 'AI로 쓰기'를 눌렀을 때만 AI로 가요.",
+  "질문 판정(e5·JEV): 모두 기기 안에서 돌고 서버로 보내지 않아요. 질문 소리는 인식 때문에 음성 서버로 가요.",
+  "목소리 분석(높낮이·쉼): 이 기기 안에서만 하고 소리를 저장하지 않아요.",
+  "연습 기록·들은 말: 이 기기에만 남고, '파일로 내보내기'에는 들어가지 않아요(대본·목표·발표 정보·질문 팩·발표 준비만).",
+  "내려받기(인식 기록, 대본 파일): 브라우저 안에서 만든 Blob이고 서버로 올리지 않아요."
+ ],
+ "stack": [
+  {
+   "g": "언어·실행",
+   "i": [
+    {
+     "n": "JavaScript (ES 모듈)",
+     "d": "번들러·TypeScript·package.json 없음. app.js 외 계산 모듈 11개(match.js만 일반 script)."
+    },
+    {
+     "n": "HTML + CSS",
+     "d": "index.html 한 장에 <style> 하나. CSS 변수 토큰, :has(), dvh, field-sizing, env(safe-area-inset-*), aspect-ratio."
+    },
+    {
+     "n": "Node.js",
+     "d": "앱에는 안 들어가요. 계산 시험(node 파일.js)과 화면 시험 실행에만 써요."
+    }
+   ]
+  },
+  {
+   "g": "브라우저 기능",
+   "i": [
+    {
+     "n": "Web Speech API",
+     "d": "SpeechRecognition(ko-KR) · speechSynthesis(들어보기)"
+    },
+    {
+     "n": "Web Audio + getUserMedia",
+     "d": "높낮이·쉼 분석(PC 데스크톱만)"
+    },
+    {
+     "n": "Web Storage",
+     "d": "localStorage · sessionStorage"
+    },
+    {
+     "n": "Service Worker · Cache Storage · Web App Manifest",
+     "d": "오프라인 실행, 앱으로 설치"
+    },
+    {
+     "n": "DecompressionStream · File · Blob · Clipboard",
+     "d": "PPTX 읽기, 파일 내려받기, 프롬프트 복사"
+    },
+    {
+     "n": "<dialog> · Fullscreen · Wake Lock · Vibration",
+     "d": "창, 전체 화면, 화면 꺼짐 방지, 1분 전 진동"
+    },
+    {
+     "n": "WebGPU · WebAssembly",
+     "d": "모델 실행(WebGPU는 JEV 모드만)"
+    }
+   ]
+  },
+  {
+   "g": "라이브러리 (vendor/, 직접 포함)",
+   "i": [
+    {
+     "n": "@huggingface/transformers 4.3.1",
+     "d": "Apache-2.0 · 586KB · 기기 안 모델 실행"
+    },
+    {
+     "n": "onnxruntime-web 1.31.0-dev.20260914",
+     "d": "MIT · wasm 2쌍 41MB (기기마다 한 쌍)"
+    },
+    {
+     "n": "pdfjs-dist 4.10.38",
+     "d": "Apache-2.0 · 1.7MB · PDF 글 뽑기"
+    }
+   ]
+  },
+  {
+   "g": "모델 (저장소 밖, 기기마다 1회)",
+   "i": [
+    {
+     "n": "Xenova/multilingual-e5-small (q8)",
+     "d": "약 135MB · 질문 판정 임베딩 · MIT"
+    },
+    {
+     "n": "onnx-community/kev-0.6b-ONNX (q4f16)",
+     "d": "약 340MB · JEV 모드 재판정 · WebGPU · Apache-2.0"
+    }
+   ]
+  },
+  {
+   "g": "AI API",
+   "i": [
+    {
+     "n": "Anthropic Messages API",
+     "d": "브라우저에서 직접, 스트리밍, JSON 스키마 출력. claude-opus-5-5 (effort medium)"
+    },
+    {
+     "n": "claude-haiku-5-5",
+     "d": "'다른 말' 전용(effort low, 폴백 없음)"
+    }
+   ]
+  },
+  {
+   "g": "디자인",
+   "i": [
+    {
+     "n": "말랑 디자인 시스템",
+     "d": "토큰을 CSS 변수로. 밝은 값 기본, 발표·질문 답변은 어두운 값."
+    },
+    {
+     "n": "IBM Plex Sans KR",
+     "d": "SIL OFL 1.1 · 400·600·700 · woff2 282조각 약 2.4MB"
+    }
+   ]
+  },
+  {
+   "g": "시험·배포",
+   "i": [
+    {
+     "n": "node:assert 자체 확인 (10개 모듈)",
+     "d": "match qa claude lib shrink check adlib compare slides jev. test.sh는 jev를 뺀 9개만 돌려요."
+    },
+    {
+     "n": "Playwright (playwright-core) + Chrome for Testing",
+     "d": "화면 시험 29개. 흉내 낸 음성 인식·음성 합성, 가짜 시계"
+    },
+    {
+     "n": "GitHub Pages",
+     "d": "정적 배포(원격 GEPI2/livescript). ?v= 번호로 캐시를 갈아요."
+    },
+    {
+     "n": "python3 -m http.server",
+     "d": "개발·시험용 서버(포트 8765)"
+    }
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "g": "계산 시험 — node 파일.js (자체 확인은 10개, test.sh는 jev.js를 뺀 9개를 돌려요)",
+   "i": [
+    [
+     "match.js",
+     "음절 위치 찾기: 띄어쓰기 다른 인식, 마지막 음절 오인식, 애드리브에 안 끌려가기, 숫자·약어 표기, 키워드 어림, 480가지 시뮬레이션 기준값"
+    ],
+    [
+     "qa.js",
+     "음절 bigram, cleanPack 제한, rank·confidence 경계값, packHash, base64 왕복, scriptHits"
+    ],
+    [
+     "claude.js",
+     "fetch를 흉내 낸 요청 URL·헤더·본문, SSE를 7바이트씩 잘라 보낸 한글 스트리밍, 401·429·크레딧·404 오류문"
+    ],
+    [
+     "lib.js",
+     "diff 복원, 큰 대본 시간(30분·90분), 문단·문장 나누기, addVersion·hashText, cleanScript·readScript"
+    ],
+    [
+     "shrink.js",
+     "units·plan·remap·strikes·modeLevels, 꼭 말할 문장, 예시 대본이 목표 3분 안에 줄어드는지"
+    ],
+    [
+     "check.js",
+     "구간 기대 시간, 들은 음절, 말 빠르기 히스테리시스, 힌트, YIN 정확도(±1~2%), 충돌 감시, 기록 검사·저장, statCards"
+    ],
+    [
+     "adlib.js",
+     "군말 제거, collector 시나리오, 정렬, insertAfter"
+    ],
+    [
+     "compare.js",
+     "align·swaps·suggest·hardWords·applyReplace·says 저장"
+    ],
+    [
+     "slides.js",
+     "ZIP(저장+deflate)로 만든 PPTX, 슬라이드 순서·노트·쪽번호 제외, PDF 좌표 → 제목·본문"
+    ]
+   ]
+  },
+  {
+   "g": "화면 시험 — e2e/run.mjs (29개, 약 4분)",
+   "i": [
+    [
+     "만들기 4",
+     "PPTX 올리기, PDF 올리기, 글 없는 파일, 칩·말투 저장"
+    ],
+    [
+     "편집 6",
+     "발표 준비 없을 때 단계 잠김, 핵심만 단계로 발표 화면 단축, 새로고침 유지, 스위치 위치, 버전 저장·되돌리기, 들어보기"
+    ],
+    [
+     "발표 2",
+     "줄인 문단 알약·원래 대본 보기, 남은 시간 알림"
+    ],
+    [
+     "질문 4",
+     "질문 듣기→후보→카드, 채팅 질문, 해당 없음→관련 구간, 핵심 키워드 고쳐 저장"
+    ],
+    [
+     "결과 4",
+     "빼먹음·더함·바꿔 말함, 두 번 연속이면 제안·새 버전, 그대로 두기, 회차별 시간·구간부터 연습"
+    ],
+    [
+     "카드 6",
+     "카드 구조·반응형, 고치면 그 문단만 반영, 꼭 말할 문장, 더 짧게·문단 추가, 모두 지우면 종이 칸, 막힌 낱말"
+    ],
+    [
+     "홈 2",
+     "발표 카드·대본 이동, 새 발표·연습 기록·설정 탭"
+    ],
+    [
+     "앱 1",
+     "새 모듈 캐시(livescript-v13에 slides.js·compare.js), 글꼴 캐시(CSS·조각), 글꼴 적용, 오프라인 재실행 (livescript.localhost 주소로 열어요)"
+    ]
+   ]
+  }
+ ],
+ "deploy": [
+  {
+   "m": "app",
+   "t": "코드를 고치고 ./test.sh로 계산 시험과 화면 시험을 돌려요. 앱 서버(python3 -m http.server 8765)가 있을 때만 화면 시험을 돌려요."
+  },
+  {
+   "m": "sw",
+   "t": "모듈 주소의 ?v= 번호를 올려요: 모든 import 줄, index.html 2곳, sw.js의 Q, 예시 대본 주소, e2e의 캐시 이름. sw.js 주석이 말하는 sed 스크립트는 저장소에 없고 PLAN.md(로컬)에 날짜 번호용 한 줄만 있어서, 지금 쓰는 정수 번호와 e2e 캐시 이름은 손으로 올려요."
+  },
+  {
+   "m": "index",
+   "t": "GitHub Pages에 올려요(원격 GEPI2/livescript). 서버 코드는 없고 파일만 내려가요. CSP는 헤더가 아니라 <meta>로 걸어요."
+  },
+  {
+   "m": "sw",
+   "t": "열어 둔 탭이 있으면 새 워커는 기다려요(skipWaiting 없음). 탭이 모두 닫힌 뒤에 켜지고 옛 livescript-v* 캐시를 지워요. fonts·vendor 캐시는 이름 번호를 직접 올려야 바뀌어요."
+  }
+ ],
+ "gaps": [
+  {
+   "t": "삭제할 때 지우지 않는 키가 있어요",
+   "d": "대본을 지울 때 지우는 키 목록(13종)에 must와 hardIgnore가 빠져 있어요. 지운 대본 id의 두 값이 localStorage에 남아요. id가 겹치지 않으면 영향은 없어요. sessionStorage ls.draft.<id>도 안 지워요.",
+   "ev": "app.js:2267 vs 2302-2304",
+   "type": "코드로 확인(실행은 안 해 봄)"
+  },
+  {
+   "t": "대본을 바꿔도 열린 카드 번호가 남아요",
+   "d": "loadScript가 cardAt을 -1(없음)로 돌리지 않아요(Esc·글칸 밖 누르기·편집 전환에서는 돌려요). 카드를 연 채 머리줄 '대본 고르기'로 다른 대본을 고르면 같은 번호 문단이 글칸으로 열린 채 그려질 수 있어요. 내 발표 카드를 누르는 길은 글칸 밖 누르기가 먼저 닫아 줘서 해당되지 않아요.",
+   "ev": "app.js:2128-2162, 2338, 2504-2507",
+   "type": "코드로 확인(실행은 안 해 봄)"
+  },
+  {
+   "t": "applyReplace의 주석과 코드가 달라요",
+   "d": "주석은 '앞뒤가 한글·숫자면 건드리지 않는다'지만 코드는 앞쪽 lookbehind만 검사해요. 뒤에 조사·어미가 붙은 '활용하고서'도 바뀌어요. 시험은 앞쪽 경우('재활용하고')만 확인해요.",
+   "ev": "compare.js:88, 138",
+   "type": "코드로 확인"
+  },
+  {
+   "t": "구간부터 연습·리딩 시작은 확인창을 취소하면 모드만 바뀌어요",
+   "d": "startFromSection과 checkStart는 setCoach와 창 닫기를 먼저 하고 toTalk()를 불러요. [확인 필요] 확인창에서 취소하면 모드는 바뀌고 결과 창은 닫힌 채 편집 화면에 남아요.",
+   "ev": "app.js:1023-1026, 1106-1109",
+   "type": "코드로 확인(실행은 안 해 봄)"
+  },
+  {
+   "t": "문장을 나누는 코드가 두 곳이에요",
+   "d": "lib.js sentSpans와 app.js build()가 따로 문장을 나눠요. lib.js 주석은 '같은 규칙'이라고 하지만 둘을 직접 비교하는 시험이 없어요. 발표 준비의 문장 번호가 이 규칙을 따라서 어긋나면 줄이기 위치가 틀어져요.",
+   "ev": "lib.js:106; app.js:59, 88",
+   "type": "코드로 확인"
+  },
+  {
+   "t": "위치 찾기 루프가 세 곳에 복제돼 있어요",
+   "d": "match.js play()·adlib.js 시험·check.js 시험은 낱말을 하나씩 늘리며 follow를 부르는 루프이고, app.js onHeard()는 결과마다 follow를 불러요. 같은 규칙(heard·cut·approx·pending·lastAnchor 관리)을 따로 구현해서 규칙이 바뀌면 네 곳을 같이 봐야 해요.",
+   "ev": "match.js:195; adlib.js:364; check.js:622; app.js:166-190",
+   "type": "코드로 확인"
+  },
+  {
+   "t": "app.js 한 파일에 상태가 모여 있어요",
+   "d": "2983줄, 모듈 최상위 let으로 카드(cardAt, cardSpan), AI(aiTab, aiJob, aiCtl, aiRes), 다른 말(sel, undo), 버전(picked) 상태를 들고 있어요. app.js 자체를 겨냥한 단위 시험은 없고 화면 시험이 일부를 지나가요. 인식기 재시작(onend 뒤 rec.start)을 겨냥한 시험은 못 찾았어요. 틱은 남은 시간 알림 시험이, 위치 추적은 연습 시험들이 지나가기만 하고 커서 위치를 직접 확인하진 않아요.",
+   "ev": "app.js 전체",
+   "type": "구조",
+   "info": true
+  },
+  {
+   "t": "기준값은 대부분 추정이에요",
+   "d": "말 빠르기·띠(±5초·15%)·높낮이·e5 확신 기준(0.95/0.07/0.92)·JEV 기준은 'ponytail:' 주석으로 추정임을 밝히고 있고, 준비 질문 20개·시험 질문 40개 정도로 맞춰 낙관적일 수 있어요. 기록(qa:'judge', 'pick')으로 다시 맞추겠다고 적혀 있어요.",
+   "ev": "check.js:5, 8-24; qa.js:72; jev.js:17",
+   "type": "구조",
+   "info": true
+  },
+  {
+   "t": "버전은 매번 대본 전체를 저장해요",
+   "d": "대본마다 최대 30개, 한 번에 전체 글을 저장해서 긴 대본을 여러 개 쓰면 저장 공간이 빨리 차요. 가득 차면 오래된 버전부터 지우고 알려요. 주석에 차이만 저장하도록 바꿀 계획이 적혀 있어요.",
+   "ev": "app.js:2535-2536; lib.js:137",
+   "type": "구조",
+   "info": true
+  },
+  {
+   "t": "인식 기록은 탭을 닫으면 사라져요",
+   "d": "인식 로그(ls.log)는 sessionStorage에만 있어서 '인식 기록 내려받기'를 직접 해야 남아요. localStorage에는 연습 기록(runs)·들은 말(says)·애드리브와 이어 하던 발표 상태(talk, 구간별 들은 말 포함)가 남아요.",
+   "ev": "app.js:1223-1226",
+   "type": "구조",
+   "info": true
+  },
+  {
+   "t": "PDF는 처음 쓸 때 받아와요",
+   "d": "vendor/pdfjs는 미리 받기 목록에 없어요. 오프라인에서 PDF를 처음 올리면 실패할 수 있어요. PPTX는 라이브러리가 없어서 오프라인에서도 돼요.",
+   "ev": "sw.js:9, 40",
+   "type": "구조",
+   "info": true
+  },
+  {
+   "t": "시험 환경이 한 컴퓨터에 맞춰져 있어요",
+   "d": "e2e/lib.mjs의 기본 브라우저 경로가 맥 arm64 Chrome for Testing이고 playwright-core를 ~/.npm/_npx에서 찾아요. 다른 환경에서는 PW_CORE, CHROME을 지정해야 해요. jev.js는 자체 확인이 있지만 test.sh 목록에는 없어요.",
+   "ev": "e2e/lib.mjs:9-19; test.sh:5",
+   "type": "구조",
+   "info": true
+  },
+  {
+   "t": "배포 번호를 손으로 올리면 빠뜨리기 쉬워요",
+   "d": "?v= 번호가 모든 모듈 import, index.html 2곳, sw.js, 예시 대본 주소, e2e에 흩어져 있어요. node lib.js가 import·SHELL 일치는 검사하지만 e2e의 캐시 이름까지는 안 봐요.",
+   "ev": "lib.js:319-323; sw.js:5",
+   "type": "구조",
+   "info": true
+  },
+  {
+   "t": "저장소가 커요",
+   "d": "vendor 약 42MB(wasm 두 쌍)와 글꼴 282개가 git에 그대로 들어 있어요. 모델(수백 MB)은 저장소 밖에서 기기마다 받아요. PLAN.md(103KB)는 .gitignore에 있어 원격에 없어요.",
+   "ev": ".gitignore; vendor/",
+   "type": "구조",
+   "info": true
+  },
+  {
+   "t": "manifest와 meta의 테마 색이 달라요",
+   "d": "manifest theme_color는 #FFFFFF, index.html theme-color는 #0F1115예요. 앱은 편집/발표 전환 때 메타 값을 바꿔요(밝은 편집 #FFFFFF, 어두운 발표 #0F1115). 설치형 앱의 첫 화면(스플래시)은 manifest 값을 따를 수 있어요.",
+   "ev": "manifest.webmanifest:11; index.html:8; app.js:364-388",
+   "type": "코드로 확인",
+   "info": true
+  }
+ ],
+ "user": {
+  "what": [
+   {
+    "t": "읽는 곳을 따라가요",
+    "d": "소리 내어 읽으면 지금 읽는 문장과 낱말을 표시하고, 읽는 줄을 화면 위 1/3에 두고 알아서 내려 줘요."
+   },
+   {
+    "t": "시간을 맞춰 줘요",
+    "d": "목표 시간을 넣으면 '초과 예상'·'여유'를 보여 주고, 늦으면 덜 중요한 문장을 숨겨요. 마지막 1분 전엔 알려 줘요."
+   },
+   {
+    "t": "질문에 답을 찾아 줘요",
+    "d": "청중 질문을 따라 말하거나 붙여넣으면, 준비해 둔 질문 중 가까운 것을 골라 답 카드를 띄워요."
+   },
+   {
+    "t": "연습을 돌아보게 해요",
+    "d": "구간별 시간, 말 빠르기, 대본과 다르게 말한 곳을 보여 주고 대본 수정을 제안해요."
+   }
+  ],
+  "journey": [
+   {
+    "id": "prepare",
+    "name": "준비하기",
+    "user": [
+     "대본을 붙여넣거나 PPT·PDF를 올려요",
+     "목표 발표 시간, 듣는 사람, 말투를 골라요",
+     "(선택) AI로 대본 초안을 받아요"
+    ],
+    "screens": [
+     "첫 화면(빈 대본)",
+     "AI 도구 › 새로 쓰기"
+    ],
+    "app": "자료에서 슬라이드마다 제목·본문을 뽑아 개요 칸을 채워요. 키가 있으면 AI가 초안을 쓰고, 없으면 프롬프트를 복사해 챗봇에 붙여넣게 해요.",
+    "tech": [
+     "slides",
+     "pdfjs",
+     "claude"
+    ],
+    "data": [
+     [
+      "in",
+      "발표자료 파일은 이 기기 안에서만 읽어요"
+     ],
+     [
+      "out",
+      "AI로 쓰기를 눌렀을 때만 개요·참고자료가 Anthropic으로 가요"
+     ]
+    ]
+   },
+   {
+    "id": "edit",
+    "name": "고치기",
+    "user": [
+     "문단 카드를 눌러 고쳐요",
+     "'꼭 말할 문장'을 표시해요",
+     "'들어보기'로 소리로 확인해요",
+     "줄이기 단계(원본·조금 짧게·핵심만)를 골라요"
+    ],
+    "screens": [
+     "편집(문단 카드 + 오른쪽 카드 줄)",
+     "버전 창"
+    ],
+    "app": "치는 즉시 저장하고 예상 시간을 다시 세요. 대본을 바꾸는 일은 모두 먼저 버전으로 남겨서 되돌릴 수 있어요.",
+    "tech": [
+     "app",
+     "lib",
+     "shrink",
+     "p_store",
+     "p_speech"
+    ],
+    "data": [
+     [
+      "in",
+      "대본·버전·설정은 모두 이 브라우저에만 저장돼요"
+     ]
+    ]
+   },
+   {
+    "id": "practice",
+    "name": "연습하기",
+    "user": [
+     "발표 점검 › 연습으로 시작을 눌러요",
+     "소리 내어 읽어요",
+     "정지하면 결과 창이 열려요"
+    ],
+    "screens": [
+     "발표 화면(어두움, 실시간 힌트)",
+     "점검 결과 창"
+    ],
+    "app": "말을 글자로 바꿔 읽는 곳을 따라가고, 구간별 시간·말 빠르기·높낮이·쉼을 재요. 정지하면 숫자 카드, 대본과 실제로 한 말, 수정 제안을 보여 줘요.",
+    "tech": [
+     "p_speech",
+     "match",
+     "check",
+     "compare",
+     "p_audio"
+    ],
+    "data": [
+     [
+      "out",
+      "말소리는 브라우저가 음성 서버(Google·Apple)로 보내요"
+     ],
+     [
+      "in",
+      "높낮이·쉼 분석과 연습 기록은 이 기기 안에서만 해요"
+     ]
+    ]
+   },
+   {
+    "id": "present",
+    "name": "발표하기",
+    "user": [
+     "발표 › ● 시작을 누르고 읽어요",
+     "손으로 넘기려면 문장을 누르거나 화살표 단추를 써요"
+    ],
+    "screens": [
+     "발표 화면(어두움)"
+    ],
+    "app": "읽는 줄을 표시하고 따라 내려가요. 늦으면 뒤쪽 덜 중요한 문장을 숨기고, 대본에 없는 말은 '대본 밖'으로 기다려 줘요.",
+    "tech": [
+     "p_speech",
+     "match",
+     "shrink",
+     "app"
+    ],
+    "data": [
+     [
+      "out",
+      "말소리만 음성 서버로 가요. 발표 중에는 AI를 부르지 않아요"
+     ]
+    ]
+   },
+   {
+    "id": "qa",
+    "name": "질문 받기",
+    "user": [
+     "Q&A › 질문 듣기를 누르고 질문을 따라 말해요",
+     "또는 채팅 질문을 붙여넣고 Enter를 눌러요",
+     "맞는 후보를 눌러 답 카드를 봐요"
+    ],
+    "screens": [
+     "질문 답변(어두움)"
+    ],
+    "app": "들은 질문을 준비해 둔 질문과 견줘 후보 3개와 '해당 없음'을 보여 줘요. 답 카드에는 핵심 키워드와 답이 떠요.",
+    "tech": [
+     "qa",
+     "models",
+     "jev"
+    ],
+    "data": [
+     [
+      "in",
+      "질문 판정은 모두 이 기기 안에서 해요(모델은 기기마다 한 번 받아요)"
+     ],
+     [
+      "out",
+      "질문을 소리로 말하면 그 소리는 음성 서버로 가요"
+     ]
+    ]
+   },
+   {
+    "id": "review",
+    "name": "돌아보기",
+    "user": [
+     "점검 결과를 봐요",
+     "'대본을 이렇게 바꿀까요?'에서 바꾸기를 눌러요",
+     "애드리브를 정리해 대본에 넣어요"
+    ],
+    "screens": [
+     "점검 결과 창",
+     "애드리브 정리 창",
+     "내 발표(연습 기록)"
+    ],
+    "app": "연습 때 들은 말을 대본과 낱말 단위로 맞춰 빼먹음·더함·바꿔 말함을 가르고, 되풀이되면 수정을 제안해요. 두 번 넘게 막힌 낱말에는 점선 밑줄이 생겨요.",
+    "tech": [
+     "compare",
+     "adlib",
+     "claude"
+    ],
+    "data": [
+     [
+      "in",
+      "비교와 제안은 이 기기 안에서 해요"
+     ],
+     [
+      "out",
+      "AI 정리·AI 코칭을 누를 때만 일부가 Anthropic으로 가요(코칭은 숫자만)"
+     ]
+    ]
+   }
+  ],
+  "screens": {
+   "nodes": [
+    {
+     "id": "s_empty",
+     "x": 60,
+     "y": 120,
+     "w": 170,
+     "h": 56,
+     "t": "첫 화면",
+     "s": "빈 대본 안내 카드",
+     "dark": 0
+    },
+    {
+     "id": "s_edit",
+     "x": 350,
+     "y": 120,
+     "w": 170,
+     "h": 56,
+     "t": "편집",
+     "s": "문단 카드 · 오른쪽 카드 줄",
+     "dark": 0
+    },
+    {
+     "id": "s_home",
+     "x": 640,
+     "y": 120,
+     "w": 170,
+     "h": 56,
+     "t": "내 발표",
+     "s": "대본 카드 · 연습 기록 · 설정",
+     "dark": 0
+    },
+    {
+     "id": "s_talk",
+     "x": 350,
+     "y": 230,
+     "w": 170,
+     "h": 56,
+     "t": "발표 화면",
+     "s": "읽는 줄 · 시간 · 힌트",
+     "dark": 1
+    },
+    {
+     "id": "s_qa",
+     "x": 640,
+     "y": 230,
+     "w": 170,
+     "h": 56,
+     "t": "질문 답변",
+     "s": "후보 · 답 카드",
+     "dark": 1
+    },
+    {
+     "id": "s_check",
+     "x": 60,
+     "y": 230,
+     "w": 170,
+     "h": 56,
+     "t": "점검 결과 창",
+     "s": "카드 · 비교 · 제안",
+     "dark": 0
+    },
+    {
+     "id": "s_ai",
+     "x": 230,
+     "y": 10,
+     "w": 150,
+     "h": 56,
+     "t": "AI 도구 창",
+     "s": "자료 올리기 · 초안",
+     "dark": 0
+    },
+    {
+     "id": "s_dlg",
+     "x": 490,
+     "y": 10,
+     "w": 170,
+     "h": 56,
+     "t": "그 밖의 창",
+     "s": "메뉴 · 버전 · 애드리브 · 키",
+     "dark": 0
+    }
+   ],
+   "arrows": [
+    [
+     "s_empty",
+     "s_edit",
+     "붙여넣기 · 예시"
+    ],
+    [
+     "s_edit",
+     "s_home",
+     "'말랑' 로고"
+    ],
+    [
+     "s_edit",
+     "s_talk",
+     "발표 ↔ 편집"
+    ],
+    [
+     "s_talk",
+     "s_qa",
+     "Q&A ↔ 대본으로"
+    ],
+    [
+     "s_talk",
+     "s_check",
+     "정지(연습·리딩)"
+    ],
+    [
+     "s_edit",
+     "s_ai",
+     "AI 도구"
+    ],
+    [
+     "s_edit",
+     "s_dlg",
+     "⋯ 메뉴"
+    ]
+   ]
+  },
+  "privacy": {
+   "in": [
+    [
+     "대본·버전·연습 기록",
+     "localStorage"
+    ],
+    [
+     "발표자료(읽고 버림)",
+     "메모리"
+    ],
+    [
+     "질문 판정 모델 e5",
+     "Cache Storage"
+    ],
+    [
+     "높낮이·쉼 분석",
+     "Web Audio"
+    ],
+    [
+     "AI 키(기본)",
+     "이 탭만"
+    ]
+   ],
+   "out": [
+    [
+     "음성 서버",
+     "말소리 → 글자 (Google · Apple)",
+     "발표·질문 듣기 때"
+    ],
+    [
+     "api.anthropic.com",
+     "AI 기능을 쓸 때만",
+     "키 + 버튼 눌렀을 때"
+    ],
+    [
+     "huggingface.co",
+     "모델 파일 받기",
+     "기기마다 1회"
+    ]
+   ]
+  },
+  "faq": [
+   [
+    "인터넷이 없어도 되나요?",
+    "한 번 열어 본 기기라면 앱이 열려요(서비스 워커가 파일을 저장해 둬요). 말소리를 글자로 바꾸는 건 음성 서버가 해서 인터넷이 필요하고, 안 되면 화살표 단추로 문장을 넘겨요. 받아 둔 모델이 있으면 채팅으로 붙여넣은 질문은 인터넷 없이 판정해요. AI 기능은 인터넷과 키가 필요해요.",
+    "net"
+   ],
+   [
+    "내 대본은 어디에 저장돼요?",
+    "이 브라우저의 localStorage에만 있어요. 서버도 계정도 없어요. 브라우저 데이터를 지우면 같이 지워지니 '파일로 내보내기'로 따로 받아 두세요.",
+    "store"
+   ],
+   [
+    "내 목소리는 어디로 가요?",
+    "말소리를 글자로 바꾸려고 브라우저가 Google(Chrome)이나 Apple(Safari) 음성 서버로 보내요. 앱은 소리를 저장하지 않고, 높낮이·쉼 분석은 이 기기 안에서만 해요.",
+    "net"
+   ],
+   [
+    "AI가 내 대본을 마음대로 바꾸나요?",
+    "아니요. AI 결과는 비교 화면에서 '적용'을 눌러야 대본에 들어가고, 바꾸기 전 대본은 항상 버전으로 남아요. 발표 중에는 AI를 부르지 않아요.",
+    "pipe"
+   ],
+   [
+    "발표 중 줄어드는 글은 AI가 쓴 건가요?",
+    "아니에요. 줄어드는 글은 모두 내가 쓴 원문이에요. 발표 전에 AI가 뺄 문장을 골라 두고, 발표 중에는 앱이 계산만 해서 숨겨요.",
+    "pipe"
+   ],
+   [
+    "왜 모델을 받으라고 하나요?",
+    "질문을 더 잘 알아듣는 판정 모델(약 135MB)을 기기마다 한 번 받아요. 안 받아도 글자 비교로 질문을 골라요. 판정은 모두 이 기기 안에서 해요.",
+    "pipe"
+   ],
+   [
+    "AI 키는 안전한가요?",
+    "서버를 거치지 않고 브라우저가 Anthropic으로 바로 보내요. 기본은 이 탭에만 두고 탭을 닫으면 사라져요. '이 기기에 기억'을 켜면 같은 주소의 다른 사이트도 읽을 수 있다고 앱이 경고해요.",
+    "net"
+   ]
+  ]
+ },
+ "pipes": [
+  {
+   "id": "p1",
+   "name": "읽는 위치 따라가기",
+   "desc": "말소리가 대본 위 어디인지 정해 읽는 줄을 옮겨요.",
+   "stages": [
+    {
+     "m": "p_speech",
+     "t": "말하기",
+     "io": "마이크 소리",
+     "loc": "user"
+    },
+    {
+     "m": "p_speech",
+     "t": "음성 인식",
+     "io": "→ 중간·확정 글자",
+     "loc": "net",
+     "alt": "인식기가 꺼지면 1초 뒤 다시 켜요. 4초 넘으면 '다시 듣기'"
+    },
+    {
+     "m": "app",
+     "t": "결과 받기",
+     "io": "→ 정규화 음절(띄어쓰기·부호 뺌)",
+     "loc": "dev",
+     "alt": "확정 말은 구간별로 따로 모아 둬요(연습 비교용)"
+    },
+    {
+     "m": "match",
+     "t": "위치 찾기 follow",
+     "io": "→ {how, pos}",
+     "loc": "dev",
+     "alt": "못 찾으면 키워드 2개로 어림(점선 표시), 먼 위치는 한 번 더 확인"
+    },
+    {
+     "m": "app",
+     "t": "화면 갱신 render",
+     "io": "→ 읽은 말 흐림 · 지금 낱말 굵게 · 읽는 줄 막대",
+     "loc": "dev"
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "name": "시간 관리 · 알림",
+   "desc": "0.5초마다 시간을 세고 목표와 견줘요.",
+   "stages": [
+    {
+     "m": "app",
+     "t": "0.5초 틱",
+     "io": "실제 시각 차이 dt",
+     "loc": "dev"
+    },
+    {
+     "m": "app",
+     "t": "시간 세기",
+     "io": "→ 경과 · 말한 시간 · 대본 밖(3초 넘게 대본과 다른 말)",
+     "loc": "dev"
+    },
+    {
+     "m": "app",
+     "t": "예상 종료 계산",
+     "io": "→ 경과 + 남은 글자 ÷ 말 속도 − 목표",
+     "loc": "dev",
+     "alt": "처음 30초는 기본 속도(초당 5음절)에 당겨 계산"
+    },
+    {
+     "m": "app",
+     "t": "상태줄·진행 막대",
+     "io": "→ 큰 시간 / 목표 + 초과 예상·여유 배지, 눈금",
+     "loc": "dev"
+    },
+    {
+     "m": "app",
+     "t": "남은 1분 알림",
+     "io": "→ 칩 '남은 시간 0:42' + 진동 1회",
+     "loc": "dev"
+    }
+   ]
+  },
+  {
+   "id": "p3",
+   "name": "늦어질 때 줄이기",
+   "desc": "AI가 미리 골라 둔 뺄 문장을 앱이 계산만 해서 숨겨요.",
+   "stages": [
+    {
+     "m": "claude",
+     "t": "발표 준비(AI)",
+     "io": "→ 문단 중요도 · 뺄/남길 문장 · 키워드",
+     "loc": "net",
+     "alt": "발표 전에 한 번. 키가 없으면 프롬프트 복사 → 챗봇"
+    },
+    {
+     "m": "shrink",
+     "t": "단위 나누기 units",
+     "io": "→ 단위별 길이 [원문, 줄임, 요약]",
+     "loc": "dev",
+     "alt": "꼭 말할 문장은 뺄 문장이어도 남겨요"
+    },
+    {
+     "m": "shrink",
+     "t": "단계 고르기",
+     "io": "미리: modeLevels / 발표 중: plan(위치·속도·목표)",
+     "loc": "dev",
+     "alt": "지금 위치에서 300자 안은 바꾸지 않아요"
+    },
+    {
+     "m": "shrink",
+     "t": "글 만들기 shrunk + remap",
+     "io": "→ 숨긴 문장을 뺀 글, 읽던 자리 유지",
+     "loc": "dev"
+    },
+    {
+     "m": "app",
+     "t": "다시 그리기",
+     "io": "→ '핵심만으로 줄였어요' 알약 + '원래 대본 보기'",
+     "loc": "dev"
+    }
+   ]
+  },
+  {
+   "id": "p4",
+   "name": "질문 답변 (Q&A)",
+   "desc": "들은 질문을 준비해 둔 질문 중에서 고르고 답 카드를 띄워요. 판정은 기기 안에서 해요.",
+   "stages": [
+    {
+     "m": "qa",
+     "t": "질문 팩 준비",
+     "io": "→ 질문 · 바꿔 묻는 말 · 답 · 키워드 · 근거",
+     "loc": "net",
+     "alt": "AI가 만들거나(키) 챗봇 복사·붙여넣기. 모양은 앱이 다시 검사(cleanPack)"
+    },
+    {
+     "m": "p_speech",
+     "t": "질문 듣기 / 채팅 붙여넣기",
+     "io": "→ 질문 글",
+     "loc": "net",
+     "alt": "말하는 동안엔 음절 비교로 후보를 먼저 보여 줘요"
+    },
+    {
+     "m": "qa",
+     "t": "임베딩 + 점수 rank",
+     "io": "→ 후보 점수(코사인 + 0.1 × 음절 겹침)",
+     "loc": "dev",
+     "alt": "모델이 없으면 음절 비교만('글자 비교로 골랐어요')"
+    },
+    {
+     "m": "jev",
+     "t": "JEV 재선택(선택)",
+     "io": "→ e5 상위 5개 + '해당 없음'을 다시 고름",
+     "loc": "dev",
+     "alt": "WebGPU 기기·기본 꺼짐·2초 넘으면 e5 결과만"
+    },
+    {
+     "m": "app",
+     "t": "후보 칩 → 답 카드",
+     "io": "→ 키워드 · 답 · 근거 · 다른 후보 · 해당 없음",
+     "loc": "dev",
+     "alt": "'해당 없음'은 관련 대본 문장을 보여 줘요(scriptHits)"
+    }
+   ]
+  },
+  {
+   "id": "p5",
+   "name": "연습 점검 → 결과",
+   "desc": "연습을 재고 정지하면 기록과 결과를 만들어요.",
+   "stages": [
+    {
+     "m": "app",
+     "t": "구간별 누적",
+     "io": "→ 걸린 · 말한 · 대본 밖 시간, 들은 음절",
+     "loc": "dev"
+    },
+    {
+     "m": "check",
+     "t": "말 빠르기 · 힌트",
+     "io": "→ 천천히 · 빠르게 · 말하듯이 (한 번에 하나)",
+     "loc": "dev",
+     "alt": "높낮이·쉼은 PC Chrome에서 Web Audio로(소리는 저장하지 않아요)"
+    },
+    {
+     "m": "check",
+     "t": "기록 만들기 buildRun",
+     "io": "→ 말한 시간 20초 이상일 때만 · 대본마다 최근 5회",
+     "loc": "dev"
+    },
+    {
+     "m": "check",
+     "t": "결과 창 글",
+     "io": "→ 숫자 카드 3장 · 구간 막대 · 다음에 해 볼 것",
+     "loc": "dev"
+    },
+    {
+     "m": "claude",
+     "t": "AI 코칭(선택)",
+     "io": "구간 번호·글자 수·잰 숫자만 → 팁 3개",
+     "loc": "net",
+     "alt": "대본 글과 목소리는 보내지 않아요"
+    }
+   ]
+  },
+  {
+   "id": "p6",
+   "name": "대본과 실제 말 비교 → 제안",
+   "desc": "연습 때 들은 말을 대본과 맞춰서 되풀이되는 바꿔 말함을 대본 수정으로 이어요.",
+   "stages": [
+    {
+     "m": "compare",
+     "t": "구간별 저장 packSays",
+     "io": "→ [보인 대본, 들은 말] 최근 5회",
+     "loc": "dev"
+    },
+    {
+     "m": "compare",
+     "t": "낱말 맞추기 align",
+     "io": "→ 같음 · 빼먹음 · 더함 · 바꿔 말함",
+     "loc": "dev",
+     "alt": "양쪽 1~4낱말이면 바꿔 말함, 길게 다르면 따로 셈"
+    },
+    {
+     "m": "compare",
+     "t": "제안 · 막힌 낱말",
+     "io": "→ 이어서 2회(또는 한 연습 3번) · 낱말 하나를 2회 이상 바꿔 말함",
+     "loc": "dev"
+    },
+    {
+     "m": "app",
+     "t": "카드로 보여 주기",
+     "io": "→ '대본을 이렇게 바꿀까요?' · 편집 카드 점선 밑줄",
+     "loc": "dev"
+    },
+    {
+     "m": "lib",
+     "t": "바꾸기 → 새 버전",
+     "io": "applyReplace + 버전 2번 저장",
+     "loc": "dev",
+     "alt": "'그대로 두기'·'추천 안 함'은 키만 저장해 다시 안 물어요"
+    }
+   ]
+  },
+  {
+   "id": "p7",
+   "name": "발표자료 → 개요 → 대본",
+   "desc": "PPTX·PDF에서 글을 뽑아 개요를 채우고 AI 초안을 받아요.",
+   "stages": [
+    {
+     "m": "p_file",
+     "t": "파일 고르기",
+     "io": "PPTX·PDF (60MB 이하)",
+     "loc": "user"
+    },
+    {
+     "m": "slides",
+     "t": "글 뽑기",
+     "io": "PPTX: ZIP·XML / PDF: pdf.js → 슬라이드별 제목·본문·노트",
+     "loc": "dev",
+     "alt": "자료는 이 기기 밖으로 나가지 않아요"
+    },
+    {
+     "m": "slides",
+     "t": "개요 만들기",
+     "io": "→ 슬라이드마다 한 줄 + 주제 어림",
+     "loc": "dev"
+    },
+    {
+     "m": "claude",
+     "t": "프롬프트 → AI",
+     "io": "키 있음: 스트리밍 / 없음: 복사 → 챗봇 → 붙여넣기",
+     "loc": "net"
+    },
+    {
+     "m": "app",
+     "t": "비교 → 적용",
+     "io": "→ cleanScript → 예상 시간·비교 → '적용' → 버전 남기고 대본 교체",
+     "loc": "dev"
+    }
+   ]
+  },
+  {
+   "id": "p8",
+   "name": "AI 호출 공통 길",
+   "desc": "대본 쓰기·고치기, 발표 준비, 질문 만들기, 다른 말, 애드리브 정리, 코칭이 모두 같은 길을 써요.",
+   "stages": [
+    {
+     "m": "app",
+     "t": "기능 단추",
+     "io": "→ 입력 모으기",
+     "loc": "user"
+    },
+    {
+     "m": "claude",
+     "t": "프롬프트 만들기",
+     "io": "→ { system, user, text } (복사용과 API용이 같음)",
+     "loc": "dev"
+    },
+    {
+     "m": "claude",
+     "t": "키가 있나?",
+     "io": "있음: callClaude 스트리밍 / 없음: 클립보드 복사",
+     "loc": "dev",
+     "alt": "키 없는 길: 챗봇에 붙여넣고 받은 답을 '결과 붙여넣기'에 넣어요(같은 done 콜백)"
+    },
+    {
+     "m": "claude",
+     "t": "받은 답 거르기",
+     "io": "→ JSON 찾기 → clean○○ 로 모양 검사",
+     "loc": "dev",
+     "alt": "AI 답을 그대로 믿지 않아요"
+    },
+    {
+     "m": "app",
+     "t": "사용자 확인",
+     "io": "→ 비교 화면 → '적용' → 버전 남김",
+     "loc": "user"
+    }
+   ]
+  },
+  {
+   "id": "p9",
+   "name": "애드리브 모으기 · 정리",
+   "desc": "대본에 없던 말을 모았다가 대본에 넣을지 고르게 해요.",
+   "stages": [
+    {
+     "m": "adlib",
+     "t": "대본 밖 말 잡기",
+     "io": "인식 결과 테이프 → '대본이 마지막으로 맞은 뒤' 들은 말",
+     "loc": "dev"
+    },
+    {
+     "m": "app",
+     "t": "목록 저장",
+     "io": "→ 최근 50개 sk('adlib')",
+     "loc": "dev"
+    },
+    {
+     "m": "claude",
+     "t": "AI 정리(선택)",
+     "io": "애드리브 + 앞뒤 문장 → 넣을 만한 것 표시",
+     "loc": "net",
+     "alt": "복사 → 챗봇 → 붙여넣기도 돼요"
+    },
+    {
+     "m": "adlib",
+     "t": "대본에 넣기",
+     "io": "→ 앞 문장 바로 뒤에 끼운 새 대본",
+     "loc": "dev"
+    },
+    {
+     "m": "app",
+     "t": "비교 → 적용",
+     "io": "→ '적용' → 버전 남김",
+     "loc": "user"
+    }
+   ]
+  },
+  {
+   "id": "p10",
+   "name": "편집 · 저장 · 버전",
+   "desc": "카드에서 고치면 그 문단만 바뀌고, 어떤 길로 바뀌어도 저장되고 버전이 남아요.",
+   "stages": [
+    {
+     "m": "app",
+     "t": "카드 입력 cardInput",
+     "io": "→ 그 문단 자리만 숨은 #text에 끼움",
+     "loc": "user"
+    },
+    {
+     "m": "app",
+     "t": "textChanged",
+     "io": "→ 저장 · 위치 0 · 예상 시간 · 카드 다시 그림",
+     "loc": "dev",
+     "alt": "저장 공간이 모자라면 오래된 버전부터 지우고 알려요"
+    },
+    {
+     "m": "p_store",
+     "t": "localStorage 저장",
+     "io": "→ sk('script') 외 대본별 값",
+     "loc": "dev"
+    },
+    {
+     "m": "lib",
+     "t": "버전 snapshot",
+     "io": "→ 최대 30개 · 맨 앞과 같으면 안 남김",
+     "loc": "dev",
+     "alt": "대본을 바꾸는 다른 길은 먼저 이걸 불러요. 못 남기면 바꾸지 않아요"
+    }
+   ]
+  },
+  {
+   "id": "p11",
+   "name": "오프라인 · 설치",
+   "desc": "서비스 워커가 파일을 저장해서 인터넷 없이도 열려요.",
+   "stages": [
+    {
+     "m": "app",
+     "t": "워커 등록",
+     "io": "https 또는 *.localhost, localhost·127.0.0.1 제외",
+     "loc": "web"
+    },
+    {
+     "m": "sw",
+     "t": "install",
+     "io": "→ 앱 파일 13개 + 예시 대본 미리 받기",
+     "loc": "dev"
+    },
+    {
+     "m": "sw",
+     "t": "요청 분기",
+     "io": "화면: 네트워크 먼저 / 모듈: 캐시 먼저 / 글꼴·vendor: 따로 캐시",
+     "loc": "dev"
+    },
+    {
+     "m": "sw",
+     "t": "새 버전",
+     "io": "→ 탭이 모두 닫힌 뒤에 켜지고 옛 캐시 삭제",
+     "loc": "dev",
+     "alt": "발표 중인 탭이 옛 캐시를 잃지 않게 skipWaiting을 안 써요"
+    }
+   ]
+  }
+ ]
+}
+</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k === 'class' ? e.className = v : k === 'text' ? e.textContent = v : e.setAttribute(k, v); e.append(...kids.filter(x => x != null)); return e; };
+const NS = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+const N = Object.fromEntries(D.nodes.map(n => [n.id, n]));
+// 글 폭을 어림해 칸 안에 줄을 나눈다: 한글은 한 글자가 글자 크기만큼, 영문·숫자는 약 0.58배
+const tw = (t, fs) => [...t].reduce((x, c) => x + (c.charCodeAt(0) > 0x2E80 ? 1 : c === ' ' ? 0.3 : 0.58) * fs, 0);
+function fit(text, maxW, fs, maxLines) {
+  const lines = [];
+  let line = '';
+  for (const w of text.split(' ')) {
+    const cand = line ? line + ' ' + w : w;
+    if (tw(cand, fs) <= maxW) { line = cand; continue; }
+    if (line) lines.push(line);
+    let part = '';  // 단어 하나가 한 줄보다 길면 글자 단위로 쪼갠다
+    for (const ch of w) { if (tw(part + ch, fs) > maxW) { lines.push(part); part = ch; } else part += ch; }
+    line = part;
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (tw(last + '…', fs) > maxW) last = last.slice(0, -1);
+    lines[maxLines - 1] = last.trimEnd() + '…';
+  }
+  return lines.length ? lines : [''];
+}
+const LAYER = Object.fromEntries(D.bands.map(b => [b.id, b.name]));
+
+// 머리: 메타와 숫자
+$('meta').append(el('span', { class: 'pill', text: D.meta.commit }), el('span', { class: 'pill', text: D.meta.date }), el('span', { class: 'pill', text: '정적 웹앱 · 서버 없음' }));
+const lines = D.nodes.filter(n => n.lines && n.layer !== 'shell').reduce((x, n) => x + n.lines, 0);
+const keys = D.storage.length;
+for (const [v, l] of [[D.nodes.filter(n => n.lines && ['app', 'pure'].includes(n.layer)).length, '코드 모듈'], [lines.toLocaleString('ko-KR'), '모듈 코드 줄 수'], [11, '대화창'], [keys, '저장소 항목'], [2, '밖으로 나가는 요청'], ['38', '시험(계산 9 + 화면 29)']])
+  $('stats').append(el('div', { class: 'stat' }, el('b', { text: String(v) }), el('span', { text: l })));
+
+// 탭
+const tabs = [...document.querySelectorAll('nav.tabs button')];
+function show(v) {
+  for (const b of tabs) b.setAttribute('aria-selected', b.dataset.v === v);
+  for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== 'v-' + v;
+  history.replaceState(null, '', '#' + v);
+}
+tabs.forEach(b => b.onclick = () => show(b.dataset.v));
+
+// 구조도
+const svg = $('svg'), edgeEls = [], nodeEls = {};
+const active = Object.fromEntries(D.kinds.map(k => [k.k, true]));
+for (const b of D.bands) {
+  svg.append(sv('rect', { class: 'band', x: 8, y: b.y, width: 1184, height: b.h, rx: 14 }), sv('text', { class: 'bandt', x: 22, y: b.y + 22 }, b.name));
+}
+const anchor = (n, side) => side === 'b' ? [n.x + n.w / 2, n.y + n.h] : side === 't' ? [n.x + n.w / 2, n.y] : side === 'r' ? [n.x + n.w, n.y + n.h / 2] : [n.x, n.y + n.h / 2];
+D.edges.forEach((e, i) => {
+  const a = N[e.f], b = N[e.t];
+  let p, q, d;
+  if (Math.abs(a.y - b.y) < 4) {  // 같은 줄이면 위로 휘는 호
+    const [x1, y1] = anchor(a, 't'), [x2, y2] = anchor(b, 't'), h = 26 + Math.abs(x2 - x1) / 18;
+    d = `M${x1},${y1} C${x1},${y1 - h} ${x2},${y2 - h} ${x2},${y2}`; p = [x1, y1]; q = [x2, y2];
+  } else {
+    const down = a.y < b.y, [x1, y1] = anchor(a, down ? 'b' : 't'), [x2, y2] = anchor(b, down ? 't' : 'b');
+    // 같은 칸에서 여러 줄이 나가므로 도착 칸 안에서 퍼뜨린다
+    const sp = (i * 37 % 61) - 30, xx1 = x1 + sp * Math.min(1, a.w / 400), xx2 = x2 + ((i * 53) % 61 - 30) * Math.min(1, b.w / 400);
+    const m = (y1 + y2) / 2;
+    d = `M${xx1},${y1} C${xx1},${m} ${xx2},${m} ${xx2},${y2}`; p = [xx1, y1]; q = [xx2, y2];
+  }
+  const path = sv('path', { class: 'edge ' + e.k, d }); path.dataset.f = e.f; path.dataset.t = e.t; path.dataset.k = e.k;
+  svg.append(path);
+  const lab = e.l ? sv('text', { class: 'elab', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 - 3, 'text-anchor': 'middle', opacity: 0 }, e.l) : null;
+  if (lab) svg.append(lab);
+  edgeEls.push({ e, path, lab });
+});
+for (const n of D.nodes) {
+  const g = sv('g', { class: `node l-${n.layer}`, tabindex: 0, role: 'button', 'aria-label': `${n.title}: ${n.sub}` });
+  g.dataset.id = n.id;
+  g.append(sv('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 12 }));
+  g.append(sv('text', { class: 't', x: n.x + 12, y: n.y + 23 }, fit(n.title, n.w - 24, 15, 1)[0]));
+  fit(n.sub, n.w - 24, 12.5, n.h >= 68 ? 2 : 2).forEach((ln, i) => g.append(sv('text', { class: 's', x: n.x + 12, y: n.y + 42 + i * 16 }, ln)));
+  g.onclick = () => focus(n.id);
+  g.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); focus(n.id); } };
+  svg.append(g); nodeEls[n.id] = g;
+}
+let cur = null;
+function relatives(id) {
+  const ins = D.edges.filter(e => e.t === id && active[e.k]), outs = D.edges.filter(e => e.f === id && active[e.k]);
+  return { ins, outs };
+}
+function focus(id) {
+  cur = id;
+  const { ins, outs } = relatives(id), near = new Set([id, ...ins.map(e => e.f), ...outs.map(e => e.t)]);
+  for (const [k, g] of Object.entries(nodeEls)) { g.classList.toggle('sel', k === id); g.classList.toggle('dim', !near.has(k)); }
+  for (const { e, path, lab } of edgeEls) { const on = e.f === id || e.t === id; path.classList.toggle('on', on); path.classList.toggle('dim', !on); if (lab) lab.setAttribute('opacity', on && active[e.k] ? 1 : 0); }
+  const n = N[id], p = $('panel');
+  p.replaceChildren(el('span', { class: 'layer', text: LAYER[n.layer] }), el('h3', { text: n.title }), el('p', { class: 'sub', text: n.sub + (n.lines ? ` · ${n.lines.toLocaleString('ko-KR')}줄` : '') }), el('p', { text: n.role }));
+  if (n.exports) p.append(el('h4', { text: '공개하는 것' }), el('div', { class: 'chips' }, ...n.exports.map(x => el('span', { class: 'chip', text: x }))));
+  if (n.facts) p.append(el('h4', { text: '코드에서 확인한 것' }), el('ul', {}, ...n.facts.map(f => el('li', { text: f }))));
+  const link = (arr, key, label) => arr.length ? [el('h4', { text: label }), el('div', { class: 'chips' }, ...[...new Set(arr.map(e => e[key]))].map(x => { const b = el('button', { class: 'chip', text: N[x].title }); b.onclick = () => focus(x); return b; }))] : [];
+  p.append(...link(ins, 'f', '이 칸을 쓰는 곳'), ...link(outs, 't', '이 칸이 쓰는 것'));
+  if (n.tests) p.append(el('h4', { text: '시험' }), el('p', { class: 'ev', text: n.tests }));
+  if (n.ev) p.append(el('p', { class: 'ev', text: '근거: ' + n.ev }));
+}
+function clearFocus() {
+  cur = null;
+  for (const g of Object.values(nodeEls)) g.classList.remove('sel', 'dim');
+  for (const { path, lab } of edgeEls) { path.classList.remove('on', 'dim'); if (lab) lab.setAttribute('opacity', 0); }
+  $('panel').replaceChildren(el('h3', { text: '칸을 눌러 보세요' }), el('p', { class: 'sub', text: '하는 일, 공개하는 함수, 코드에서 확인한 사실, 연결된 칸이 나와요.' }),
+    el('h4', { text: '읽는 순서' }), el('ul', {}, el('li', { text: '위에서 아래로: 브라우저 기능 → 껍데기(index.html) → app.js → 계산 모듈 → 함께 두는 라이브러리·모델 → 밖으로 나가는 곳' }), el('li', { text: '실선은 import, 점선은 동적 불러오기·워커, 점점선은 일반 script, 초록은 브라우저 기능 사용, 주황 점선은 네트워크예요.' })));
+}
+svg.addEventListener('click', ev => { if (ev.target === svg || ev.target.classList.contains('band')) clearFocus(); });
+function applyKinds() {
+  for (const { e, path } of edgeEls) path.classList.toggle('off', !active[e.k]);
+  if (cur) focus(cur);
+}
+const lg = $('legend');
+const sample = k => { const s = sv('svg', { viewBox: '0 0 34 10' }); const p = sv('path', { class: 'edge ' + k, d: 'M1,5 L33,5', style: 'opacity:1' }); s.append(p); return s; };
+for (const k of D.kinds) { const cb = el('input', { type: 'checkbox' }); cb.checked = true; cb.onchange = () => { active[k.k] = cb.checked; applyKinds(); }; lg.append(el('label', {}, cb, sample(k.k), k.name)); }
+clearFocus();
+
+// 흐름
+let fcur = 'f1';
+function renderFlow() {
+  const f = D.flows.find(x => x.id === fcur);
+  $('flowdesc').textContent = f.desc;
+  $('steps').replaceChildren(...f.steps.map(s => el('li', {}, el('span', { class: 'mod l-' + N[s.m].layer, text: N[s.m].title.replace(/ ·.*$/, '') }), el('div', {}, el('div', { text: s.t }), el('div', { class: 'ev', text: s.ev || '' })))));
+  for (const b of $('flowsel').children) b.setAttribute('aria-pressed', b.dataset.id === fcur);
+}
+for (const f of D.flows) { const b = el('button', { text: f.name }); b.dataset.id = f.id; b.onclick = () => { fcur = f.id; renderFlow(); }; $('flowsel').append(b); }
+renderFlow();
+
+// 저장소
+const MED = { local: ['localStorage', 'local'], sess: ['sessionStorage', 'sess'], cache: ['Cache Storage', 'cache'] };
+function renderStore() {
+  const q = $('sfilter').value.trim().toLowerCase();
+  $('stbody').replaceChildren(...D.storage.filter(s => !q || (s.k + s.d + s.s + MED[s.m][0]).toLowerCase().includes(q)).map(s =>
+    el('tr', {}, el('td', {}, el('code', { text: s.k })), el('td', {}, el('span', { class: 'badge ' + MED[s.m][1], text: MED[s.m][0] })), el('td', { text: s.s }), el('td', { text: s.d }), el('td', { class: 'ev', text: s.w }))));
+}
+$('sfilter').oninput = renderStore; renderStore();
+
+// 네트워크
+$('ntbody').replaceChildren(...D.net.map(n => el('tr', {}, el('td', {}, el('b', { text: n.to })), el('td', { text: n.what }), el('td', { text: n.when }), el('td', { text: n.data }))));
+$('csp').replaceChildren(el('div', { class: 'tw' }, el('table', { class: 'tbl' }, el('tbody', {}, ...D.csp.map(c => el('tr', {}, el('td', {}, el('code', { text: c[0] })), el('td', {}, el('code', { text: c[1] }))))))));
+$('local').replaceChildren(...D.local.map(t => el('li', { text: t })));
+
+// 기술 스택
+$('stackgrid').replaceChildren(...D.stack.map(g => el('div', { class: 'card' }, el('h3', { text: g.g }), el('ul', {}, ...g.i.map(i => el('li', {}, el('b', { text: i.n }), el('span', { text: i.d })))))));
+
+// 시험·배포
+$('testgrid').replaceChildren(...D.tests.map(g => el('div', { class: 'card' }, el('h3', { text: g.g }), el('ul', {}, ...g.i.map(i => el('li', {}, el('b', { text: i[0] }), el('span', { text: i[1] })))))));
+$('deploy').replaceChildren(...D.deploy.map(s => el('li', {}, el('span', { class: 'mod l-' + N[s.m].layer, text: N[s.m].title.replace(/ ·.*$/, '') }), el('div', { text: s.t }))));
+
+// 알아 둘 점
+$('gaps').replaceChildren(...D.gaps.map(g => el('div', { class: 'gap' + (g.info ? ' info' : '') }, el('b', { text: g.t }), el('span', { text: g.d }), el('div', { class: 'ev', text: `${g.type} · ${g.ev}` }))));
+$('foot').textContent = D.meta.how;
+
+
+// 사용자 관점
+const goArch = id => { show('arch'); focus(id); document.getElementById('v-arch').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+const techChip = id => { const b = el('button', { class: 'chip', text: N[id].title.replace(/ ·.*$/, '') }); b.onclick = () => goArch(id); return b; };
+for (const w of D.user.what) $('what').append(el('div', { class: 'card' }, el('b', { text: w.t }), el('span', { text: w.d })));
+D.user.journey.forEach((j, i) => $('journey').append(el('div', { class: 'stage' },
+  el('header', {}, el('span', { class: 'no', text: String(i + 1) }), el('h4', { text: j.name })),
+  el('div', {}, el('p', { class: 'lbl', text: '사용자가 하는 일' }), el('ul', {}, ...j.user.map(u => el('li', { text: u })))),
+  el('div', {}, el('p', { class: 'lbl', text: '화면' }), el('div', { class: 'chips' }, ...j.screens.map(x => el('span', { class: 'chip', text: x })))),
+  el('div', {}, el('p', { class: 'lbl', text: '앱이 하는 일' }), el('p', { text: j.app })),
+  el('div', {}, el('p', { class: 'lbl', text: '안에서 쓰는 기술 (눌러 보기)' }), el('div', { class: 'chips' }, ...j.tech.map(techChip))),
+  el('div', { class: 'data' }, ...j.data.map(([k, t]) => el('div', { class: 'dline' }, el('span', { class: 'tag ' + k, text: k === 'in' ? '기기 안' : '밖으로' }), el('span', { text: t })))))));
+// 화면 지도
+{
+  const sn = Object.fromEntries(D.user.screens.nodes.map(n => [n.id, n]));
+  const defs = sv('defs'), mk = sv('marker', { id: 'ah', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+  mk.append(sv('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--accent)' })); defs.append(mk); $('scrsvg').append(defs);
+  const edge = (a, b) => {  // 두 칸의 가장 가까운 변 사이
+    const ca = [a.x + a.w / 2, a.y + a.h / 2], cb = [b.x + b.w / 2, b.y + b.h / 2];
+    if (Math.abs(ca[1] - cb[1]) < 10) { const r = ca[0] < cb[0]; return [[r ? a.x + a.w : a.x, ca[1]], [r ? b.x : b.x + b.w, cb[1]]]; }
+    if (Math.abs(ca[0] - cb[0]) < 10) { const d = ca[1] < cb[1]; return [[ca[0], d ? a.y + a.h : a.y], [cb[0], d ? b.y : b.y + b.h]]; }
+    const d = ca[1] < cb[1]; return [[ca[0] + (cb[0] > ca[0] ? 30 : -30), d ? a.y + a.h : a.y], [cb[0] + (cb[0] > ca[0] ? -30 : 30), d ? b.y : b.y + b.h]];
+  };
+  for (const [f, t, l] of D.user.screens.arrows) {
+    const [p, q] = edge(sn[f], sn[t]), mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    $('scrsvg').append(sv('path', { class: 'arrow', d: `M${p[0]},${p[1]} L${q[0]},${q[1]}` }), sv('text', { class: 'alab', x: mx, y: my - 5, 'text-anchor': 'middle' }, l));
+  }
+  for (const n of D.user.screens.nodes) {
+    const g = sv('g', { class: 'scr' + (n.dark ? ' dark' : '') });
+    g.append(sv('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 12 }), sv('text', { class: 't', x: n.x + 12, y: n.y + 24 }, n.t), sv('text', { class: 's', x: n.x + 12, y: n.y + 43 }, fit(n.s, n.w - 24, 12, 1)[0]));
+    $('scrsvg').append(g);
+  }
+}
+// 내 정보가 가는 길
+$('priv').append(
+  el('div', { class: 'in' }, el('h4', { text: '이 기기 안 (브라우저)' }), el('p', { class: 'sub', style: 'margin:0', text: '서버도 계정도 없어요. 아래는 모두 이 기기에서만 일어나요.' }), el('ul', {}, ...D.user.privacy.in.map(([a, b]) => el('li', {}, a, el('small', { text: b }))))),
+  el('div', { class: 'mid', text: '→ 나갈 때만 →' }),
+  el('div', { class: 'out' }, el('h4', { text: '밖으로 나가는 곳 (셋뿐)' }), el('p', { class: 'sub', style: 'margin:0', text: '글꼴·발표자료·질문 판정·목소리 분석은 나가지 않아요.' }), el('ul', {}, ...D.user.privacy.out.map(([a, b, c]) => el('li', {}, el('b', { text: a }), ' · ' + b, el('small', { text: c }))))));
+for (const [q, a, tab] of D.user.faq) { const more = el('a', { href: '#' + tab, text: '자세히' }); more.onclick = e => { e.preventDefault(); show(tab); }; $('faq').append(el('details', {}, el('summary', { text: q }), el('p', {}, a, more))); }
+
+// 기능별 파이프라인
+const LOC = { user: '사용자', dev: '기기 안', net: '밖으로 나감', web: '브라우저 기능' };
+let pcur = D.pipes[0].id;
+function renderPipe() {
+  const f = D.pipes.find(x => x.id === pcur);
+  $('pipedesc').textContent = f.desc;
+  $('pipe').style.setProperty('--n', f.stages.length);
+  $('pipe').replaceChildren(...f.stages.map(s => {
+    const mod = el('button', { class: 'chip', text: N[s.m].title.replace(/ ·.*$/, '') }); mod.onclick = () => goArch(s.m);
+    return el('div', { class: 'st' }, el('div', { class: 'top' }, mod, el('span', { class: 'loc ' + s.loc, text: LOC[s.loc] })), el('b', { text: s.t }), el('div', { class: 'io', text: s.io }), s.alt ? el('div', { class: 'alt', text: s.alt }) : null);
+  }));
+  for (const b of $('pipesel').children) b.setAttribute('aria-pressed', b.dataset.id === pcur);
+}
+for (const f of D.pipes) { const b = el('button', { text: f.name }); b.dataset.id = f.id; b.onclick = () => { pcur = f.id; renderPipe(); }; $('pipesel').append(b); }
+renderPipe();
+
+const start = location.hash.slice(1);
+show(tabs.some(b => b.dataset.v === start) ? start : 'user');
+</script>
+</body>
+</html>

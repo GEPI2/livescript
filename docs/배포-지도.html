@@ -1,0 +1,321 @@
+<title>말랑 배포 지도</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+/* 레이아웃: 한 줄 기둥(760px) 위에 그림 단위(노드 → 화살표 → 노드)를 쌓는다. 폰에서는 그림이 세로로 선다. 색은 말랑 앱 토큰 그대로 */
+:root {
+  --bg: #F5F6F8; --surface: #FFFFFF; --muted: #F1F2F5; --line: #E3E5EA; --line-strong: #D5D8DF;
+  --ink: #15171C; --ink-2: #4A4F5A; --ink-3: #7C8190;
+  --accent: #4B3FD6; --accent-strong: #3A2FB8; --accent-tint: #ECEAFD;
+  --warm: #B23A0B; --warm-tint: #FFF1E8; --good: #0B6B52; --good-tint: #E6F4EF;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F1115; --surface: #1C1F27; --muted: #15181E; --line: #262A33; --line-strong: #333844;
+  --ink: #F2F3F5; --ink-2: #9EA3AE; --ink-3: #7C8190;
+  --accent: #8D82F8; --accent-strong: #B3ACFF; --accent-tint: #2A2550;
+  --warm: #FFB48A; --warm-tint: #3A1D0E; --good: #3DD68C; --good-tint: #12291F; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0F1115; --surface: #1C1F27; --muted: #15181E; --line: #262A33; --line-strong: #333844;
+  --ink: #F2F3F5; --ink-2: #9EA3AE; --ink-3: #7C8190;
+  --accent: #8D82F8; --accent-strong: #B3ACFF; --accent-tint: #2A2550;
+  --warm: #FFB48A; --warm-tint: #3A1D0E; --good: #3DD68C; --good-tint: #12291F; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.65 var(--sans); word-break: keep-all; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 40px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 56px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.25; font-weight: 700; }
+h2 { font-size: 22px; line-height: 1.35; font-weight: 700; }
+h3 { font-size: 16px; font-weight: 600; }
+p { margin: 0; }
+section { display: grid; gap: 16px; }
+.lead { color: var(--ink-2); font-size: 17px; max-width: 34em; }
+.sub { color: var(--ink-2); }
+.eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .04em; color: var(--accent); }
+code, .cmd { font-family: var(--mono); font-size: 14px; }
+code { background: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; overflow-wrap: anywhere; }
+
+/* 아이콘 */
+.ic { width: 28px; height: 28px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 네 곳 */
+.places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.place { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 8px; align-content: start; }
+.place .top { display: flex; align-items: center; gap: 10px; }
+.place .role { font-size: 13px; color: var(--ink-3); }
+.place p { color: var(--ink-2); font-size: 15px; }
+.place .addr { font-family: var(--mono); font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
+.t-pc { color: var(--ink); } .t-gh { color: var(--good); } .t-cf { color: var(--warm); } .t-ai { color: var(--accent); }
+
+/* 흐름 그림: 노드 → 화살표 → 노드 */
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px 18px; display: grid; gap: 16px; }
+.chain { display: flex; align-items: stretch; gap: 6px; }
+.node { flex: 1 1 0; min-width: 0; border-radius: 14px; padding: 14px 10px; display: grid; justify-items: center; gap: 6px; text-align: center; background: var(--muted); }
+.node b { font-size: 15px; font-weight: 600; }
+.node span { font-size: 13px; color: var(--ink-2); }
+.node.gh { background: var(--good-tint); color: var(--good); } .node.cf { background: var(--warm-tint); color: var(--warm); } .node.ai { background: var(--accent-tint); color: var(--accent-strong); }
+.node.gh span, .node.cf span, .node.ai span { color: inherit; opacity: .85; }
+.arrow { flex: 0 0 auto; width: 92px; display: grid; justify-items: center; align-content: center; gap: 2px; color: var(--ink-3); font-size: 12px; text-align: center; line-height: 1.35; }
+.arrow svg { width: 40px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.back { display: flex; align-items: center; gap: 8px; color: var(--ink-3); font-size: 13px; padding-top: 2px; border-top: 1px dashed var(--line-strong); padding-top: 12px; }
+.back svg { width: 22px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.note { font-size: 14px; color: var(--ink-2); }
+.key { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--surface); }
+.key svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+/* 좋음/나쁨 비교 */
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.case { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 12px; align-content: start; }
+.case .verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; justify-self: start; }
+.case.bad .verdict { background: var(--warm-tint); color: var(--warm); }
+.case.good .verdict { background: var(--good-tint); color: var(--good); }
+.mini { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.mini .n { border-radius: 10px; padding: 6px 10px; background: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.mini .n svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+.mini .n.hot { background: var(--warm-tint); color: var(--warm); }
+.mini .n.cf { background: var(--warm-tint); color: var(--warm); }
+.mini .n.ai { background: var(--accent-tint); color: var(--accent-strong); }
+.mini i { font-style: normal; color: var(--ink-3); }
+.case p { font-size: 15px; color: var(--ink-2); }
+
+/* 고칠 때: 두 갈래 */
+.lanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lane { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: grid; gap: 14px; align-content: start; }
+.lane .tag { font-size: 13px; color: var(--ink-3); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 15px; }
+.steps li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--muted); color: var(--ink-2); }
+.steps li.goal::before { background: var(--accent); color: #fff; }
+.steps li > div { display: grid; gap: 4px; min-width: 0; }
+.steps small { color: var(--ink-3); font-size: 13px; }
+
+/* 복사 칸 */
+.cmdbox { display: flex; align-items: center; gap: 8px; background: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 6px 12px; min-width: 0; }
+.cmdbox .cmd { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 4px 0; }
+.copy { flex: none; font: 600 13px var(--sans); color: var(--accent-strong); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 10px; cursor: pointer; min-height: 32px; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 오늘 한 일 */
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; }
+.timeline li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 14px; padding-bottom: 18px; position: relative; }
+.timeline li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; margin: 6px 0 0 4px; background: var(--surface); border: 2px solid var(--line-strong); z-index: 1; }
+.timeline li::after { content: ""; position: absolute; left: 9px; top: 20px; bottom: 0; width: 2px; background: var(--line); }
+.timeline li:last-child::after { display: none; }
+.timeline li.cf::before { border-color: var(--warm); }
+.timeline li.stuck::before { border-color: var(--warm); background: var(--warm); }
+.timeline li.done::before { border-color: var(--good); background: var(--good); }
+.timeline li > div { display: grid; gap: 2px; min-width: 0; }
+.timeline .where { font-size: 12px; font-weight: 600; letter-spacing: .03em; color: var(--ink-3); }
+.timeline p { color: var(--ink-2); font-size: 15px; }
+
+/* 돈 */
+.money { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.money div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 18px; border-top: 1px solid var(--line); align-items: center; }
+.money div:first-child { border-top: 0; }
+.money b { font-weight: 600; }
+.money span { grid-column: 1; font-size: 14px; color: var(--ink-2); }
+.money em { grid-row: 1 / span 2; grid-column: 2; font-style: normal; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--good-tint); color: var(--good); }
+
+/* 조심할 것, 주소 */
+.warns { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.warns li { background: var(--warm-tint); color: var(--ink); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+.warns b { color: var(--warm); }
+.links { display: grid; gap: 8px; }
+.links a { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 12px; color: var(--ink); text-decoration: none; padding: 10px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.links a span { font-family: var(--mono); font-size: 13px; color: var(--accent-strong); overflow-wrap: anywhere; }
+.links a:hover { border-color: var(--accent); }
+.links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.links small { grid-column: 2; color: var(--ink-3); font-size: 12px; }
+
+@media (max-width: 640px) {
+  .places, .compare, .lanes { grid-template-columns: minmax(0, 1fr); }
+  .chain { flex-direction: column; }
+  .arrow { width: auto; grid-auto-flow: column; justify-content: center; gap: 8px; padding: 2px 0; }
+  .arrow svg { transform: rotate(90deg); width: 24px; }
+  .node { padding: 12px; }
+  .links a { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .links small { grid-column: 1; }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-pc" viewBox="0 0 28 28"><rect x="5" y="6" width="18" height="12" rx="2"/><path d="M3 22h22"/></symbol>
+    <symbol id="i-box" viewBox="0 0 28 28"><path d="M4 9l10-5 10 5v10l-10 5-10-5z"/><path d="M4 9l10 5 10-5M14 14v10"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 28 28"><path d="M8 21h13a5 5 0 0 0 .6-10A7 7 0 0 0 8.2 12.5 4.3 4.3 0 0 0 8 21z"/></symbol>
+    <symbol id="i-ai" viewBox="0 0 28 28"><path d="M14 4c.8 5 4.9 9.2 10 10-5.1.8-9.2 5-10 10-.8-5-4.9-9.2-10-10 5.1-.8 9.2-5 10-10z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 28 28"><rect x="8" y="3" width="12" height="22" rx="2.5"/><path d="M12.5 21h3"/></symbol>
+    <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5" cy="8" r="3"/><path d="M8 8h7M12 8v3M14 8v2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 40 14"><path d="M2 7h34M30 2l6 5-6 5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 22 14"><path d="M20 7H3M8 2L3 7l5 5"/></symbol>
+  </defs>
+</svg>
+
+<main class="wrap">
+
+  <header style="display:grid;gap:12px">
+    <p class="eyebrow">말랑 배포 지도 · 2026년 11월</p>
+    <h1>말랑은 네 곳에 나눠 살아요</h1>
+    <p class="lead">고치는 곳, 보여 주는 곳, AI 키를 지키는 곳, 답을 만드는 곳이에요. 하나씩 그림으로 볼게요.</p>
+  </header>
+
+  <section aria-labelledby="h-places">
+    <h2 id="h-places">네 곳</h2>
+    <div class="places">
+      <div class="place">
+        <div class="top t-pc"><svg class="ic"><use href="#i-pc"/></svg><h3>내 컴퓨터</h3></div>
+        <p class="role">작업실</p>
+        <p>코드를 고치고 시험해요. 여기서 고친 건 올리기 전까지 아무도 못 봐요.</p>
+        <p class="addr">/Users/jhdev/라이브스크립트</p>
+      </div>
+      <div class="place">
+        <div class="top t-gh"><svg class="ic"><use href="#i-box"/></svg><h3>GitHub</h3></div>
+        <p class="role">창고 겸 진열대</p>
+        <p>코드를 보관해요. 그리고 GitHub Pages가 그 코드를 웹사이트로 보여 줘요.</p>
+        <p class="addr">gepi2.github.io/livescript</p>
+      </div>
+      <div class="place">
+        <div class="top t-cf"><svg class="ic"><use href="#i-cloud"/></svg><h3>Cloudflare</h3></div>
+        <p class="role">키 지킴이</p>
+        <p>AI 키를 숨겨 두고, 학생 대신 AI에게 질문을 전해 줘요. 이 작은 서버를 Worker라고 불러요.</p>
+        <p class="addr">livescript-ai.gepi.workers.dev</p>
+      </div>
+      <div class="place">
+        <div class="top t-ai"><svg class="ic"><use href="#i-ai"/></svg><h3>Anthropic</h3></div>
+        <p class="role">AI(Claude)</p>
+        <p>질문을 받아 답을 만들어요. 쓴 만큼 크레딧이 빠져요.</p>
+        <p class="addr">console.anthropic.com</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-open">
+    <h2 id="h-open">학생이 말랑을 열면</h2>
+    <div class="figure" role="img" aria-label="학생 브라우저가 GitHub Pages에서 화면 파일을 받아 말랑 화면을 띄워요">
+      <div class="chain">
+        <div class="node"><svg class="ic"><use href="#i-phone"/></svg><b>학생 브라우저</b><span>주소를 열어요</span></div>
+        <div class="arrow"><svg viewBox="0 0 40 14"><use href="#i-arrow"/></svg>화면 파일 달라고 해요</div>
+        <div class="node gh"><svg class="ic"><use href="#i-box"/></svg><b>GitHub Pages</b><span>파일을 보내 줘요</span></div>
+        <div class="arrow"><svg viewBox="0 0 40 14"><use href="#i-arrow"/></svg>받은 파일로</div>
+        <div class="node"><svg class="ic"><use href="#i-pc"/></svg><b>말랑 화면</b><span>학생 기기에서 떠요</span></div>
+      </div>
+    </div>
+    <p class="note">대본 따라가기, 녹음, 질문 찾기는 학생 기기 안에서 돌아요. 이 부분은 서버가 필요 없어요.</p>
+  </section>
+
+  <section aria-labelledby="h-ai">
+    <h2 id="h-ai">AI 버튼을 누르면</h2>
+    <p class="sub">대본 만들기, 발표 준비, 코칭, 예상 질문이 이 길로 가요.</p>
+    <div class="figure" role="img" aria-label="학생 브라우저가 키 없이 질문을 Cloudflare Worker에 보내고, Worker가 키를 붙여 Anthropic에 넘기고, 답은 같은 길로 돌아와요">
+      <div class="chain">
+        <div class="node"><svg class="ic"><use href="#i-phone"/></svg><b>학생 브라우저</b><span>키가 없어요</span></div>
+        <div class="arrow"><svg viewBox="0 0 40 14"><use href="#i-arrow"/></svg>질문만 보내요</div>
+        <div class="node cf"><svg class="ic"><use href="#i-cloud"/></svg><b>Cloudflare Worker</b><span class="key"><svg viewBox="0 0 16 16"><use href="#i-key"/></svg>키를 붙여요</span></div>
+        <div class="arrow"><svg viewBox="0 0 40 14"><use href="#i-arrow"/></svg>키 + 질문</div>
+        <div class="node ai"><svg class="ic"><use href="#i-ai"/></svg><b>Anthropic</b><span>답을 만들어요</span></div>
+      </div>
+      <div class="back"><svg viewBox="0 0 22 14"><use href="#i-back"/></svg>답은 같은 길로 학생 화면까지 돌아와요</div>
+    </div>
+    <p class="note">Worker는 미국 동부에서 돌게 정해 두었어요. 한국에서 부르면 홍콩 서버에서 돌 때가 있는데, Anthropic이 홍콩에서 오는 요청을 막아서예요.</p>
+  </section>
+
+  <section aria-labelledby="h-why">
+    <h2 id="h-why">왜 키를 Cloudflare에 숨겨요?</h2>
+    <div class="compare">
+      <div class="case bad">
+        <span class="verdict">키를 앱 안에 두면</span>
+        <div class="mini"><span class="n hot"><svg viewBox="0 0 16 16"><use href="#i-key"/></svg>앱 + 키</span><i>→</i><span class="n"><svg viewBox="0 0 16 16"><use href="#i-eye"/></svg>누구나 봄</span></div>
+        <p>웹앱 코드는 누구나 열어 볼 수 있어요. 키를 넣어 두면 남이 복사해서 내 크레딧을 써요.</p>
+      </div>
+      <div class="case good">
+        <span class="verdict">키를 Worker에 두면</span>
+        <div class="mini"><span class="n">앱(키 없음)</span><i>→</i><span class="n cf"><svg viewBox="0 0 16 16"><use href="#i-lock"/></svg>Worker</span><i>→</i><span class="n ai">AI</span></div>
+        <p>앱에는 키가 없어요. Worker는 말랑 사이트에서 온 요청만 받고, 그때만 키를 붙여 줘요.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-edit">
+    <h2 id="h-edit">내가 고칠 때</h2>
+    <p class="sub">고치는 곳은 늘 내 컴퓨터예요. 어디로 올리느냐만 달라요.</p>
+    <div class="lanes">
+      <div class="lane">
+        <div style="display:grid;gap:2px"><h3>화면·기능을 고칠 때</h3><span class="tag">대부분 이쪽 → GitHub</span></div>
+        <ol class="steps">
+          <li><div>내 컴퓨터에서 코드를 고쳐요</div></li>
+          <li><div>시험해요<div class="cmdbox"><span class="cmd">./test.sh</span><button class="copy" type="button" data-copy="./test.sh">복사</button></div></div></li>
+          <li><div>모든 파일의 <code>?v=</code> 번호를 하나 올려요<small>안 올리면 학생 브라우저에 옛 화면이 남아요</small></div></li>
+          <li><div>커밋하고 GitHub에 올려요<div class="cmdbox"><span class="cmd">git push</span><button class="copy" type="button" data-copy="git push">복사</button></div></div></li>
+          <li class="goal"><div><b>1~2분 뒤 사이트에 반영돼요</b><small>GitHub에 올리는 것이 곧 배포예요</small></div></li>
+        </ol>
+      </div>
+      <div class="lane">
+        <div style="display:grid;gap:2px"><h3>AI 중계를 고칠 때</h3><span class="tag">가끔 → Cloudflare</span></div>
+        <ol class="steps">
+          <li><div><code>worker/</code> 폴더를 고쳐요</div></li>
+          <li><div>Cloudflare에 올려요<div class="cmdbox"><span class="cmd">cd worker &amp;&amp; npx wrangler deploy</span><button class="copy" type="button" data-copy="cd worker &amp;&amp; npx wrangler deploy">복사</button></div></div></li>
+          <li class="goal"><div><b>바로 반영돼요</b><small>코드 보관을 위해 GitHub에도 따로 올려요</small></div></li>
+        </ol>
+        <div style="display:grid;gap:6px;border-top:1px dashed var(--line-strong);padding-top:12px">
+          <h3>AI 키를 바꿀 때</h3>
+          <div class="cmdbox"><span class="cmd">cd worker &amp;&amp; npx wrangler secret put ANTHROPIC_API_KEY</span><button class="copy" type="button" data-copy="cd worker &amp;&amp; npx wrangler secret put ANTHROPIC_API_KEY">복사</button></div>
+          <p class="sub" style="font-size:14px">키는 Console의 워크스페이스 안에서 만든 것이어야 해요.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-today">
+    <h2 id="h-today">오늘까지 한 일</h2>
+    <ol class="timeline">
+      <li><div><span class="where">내 컴퓨터</span><b>기능 비교와 설계</b><p>guizang과 말랑을 비교하고, 교수님 피드백을 정리하고, 7단계 설계서를 만들었어요.</p></div></li>
+      <li><div><span class="where">내 컴퓨터</span><b>1번 기능</b><p>자료를 올리면 문단 카드마다 '슬라이드 N'이 붙고, 직접 고를 수 있어요.</p></div></li>
+      <li class="cf"><div><span class="where">Cloudflare</span><b>Worker 만들기</b><p>로그인 → 이름 <code>gepi</code> 등록 → 이메일 인증 → Worker 올리기 → 키 넣기</p></div></li>
+      <li class="stuck"><div><span class="where">막힌 곳 1</span><b>홍콩 서버라서 거절됨</b><p>Worker가 미국 동부에서 돌게 바꿨어요.</p></div></li>
+      <li class="stuck"><div><span class="where">막힌 곳 2</span><b>조직 키라서 거절됨</b><p>Console 워크스페이스 안에서 만든 키로 바꿨어요.</p></div></li>
+      <li class="done"><div><span class="where">GitHub</span><b>연결하고 올리기</b><p>앱에 Worker 주소를 넣고 올렸어요. 실제 사이트에서 AI가 답하는 것까지 확인했어요.</p></div></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="h-money">
+    <h2 id="h-money">돈은 얼마나 들어요?</h2>
+    <div class="money">
+      <div><b>GitHub Pages</b><span>사이트 보여 주기</span><em>무료</em></div>
+      <div><b>Cloudflare Worker</b><span>무료 요금제로 충분해요</span><em>무료</em></div>
+      <div><b>Anthropic AI</b><span>Max 요금제 크레딧(월 $200)에서 빠져요. 자동 충전이 꺼져 있어서 다 쓰면 AI만 멈추고 결제는 안 돼요. 이번 크레딧은 11월 21일에 끝나요.</span><em>추가 결제 없음</em></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-care">
+    <h2 id="h-care">조심할 것</h2>
+    <ul class="warns">
+      <li><b>저장소는 공개예요.</b> 키를 코드나 파일에 넣지 마세요. 키는 Worker에만 있어요.</li>
+      <li><b>화면을 고치면 <code>?v=</code>를 올려요.</b> 안 올리면 학생들이 옛 화면을 계속 봐요.</li>
+      <li><b>AI는 정해진 주소에서만 돼요.</b> <code>gepi2.github.io</code>와 내 컴퓨터의 <code>localhost:8765</code>예요.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-links">
+    <h2 id="h-links">주소 모음</h2>
+    <div class="links">
+      <a href="https://gepi2.github.io/livescript/" target="_blank" rel="noopener">말랑 사이트<span>gepi2.github.io/livescript</span></a>
+      <a href="https://github.com/GEPI2/livescript" target="_blank" rel="noopener">코드 저장소<span>github.com/GEPI2/livescript</span></a>
+      <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">Cloudflare<span>dash.cloudflare.com</span><small>Worker 이름: livescript-ai</small></a>
+      <a href="https://console.anthropic.com" target="_blank" rel="noopener">AI 크레딧·키<span>console.anthropic.com</span><small>Billing에서 남은 크레딧을 봐요</small></a>
+    </div>
+  </section>
+
+</main>
+
+<script>
+document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => {
+  const t = b.dataset.copy, done = () => { b.textContent = '복사됨'; setTimeout(() => { b.textContent = '복사'; }, 1500); };
+  const pick = () => { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = '선택됨'; };
+  try { navigator.clipboard.writeText(t).then(done, pick); } catch { pick(); }
+}));
+</script>

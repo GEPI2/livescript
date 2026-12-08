@@ -55,6 +55,12 @@ export const SLIDE_CSS = `
 .sl.k-quote .c{justify-content:safe center;gap:1.4cqw;padding:0 0 0 3cqw;border-left:.5cqw solid var(--ac)}
 .sl.k-quote .c b{font-size:calc(3.3cqw*var(--fit));font-weight:var(--thin);line-height:1.45;letter-spacing:-.02em}
 .sl.k-quote .c.long b{font-size:calc(2.3cqw*var(--fit))}
+.sl.k-stat .c s{order:-1;display:block;height:.55cqw;margin-bottom:.6cqw;background:var(--ln);text-decoration:none}
+.sl.k-stat .c s::after{content:"";display:block;width:var(--p);height:100%;background:var(--ac)}
+.sl.k-points.n4 .sb{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;column-gap:3cqw}
+.sl.k-points.n4 .c{flex-direction:column;align-items:flex-start;justify-content:center;gap:.6cqw}
+.sl.k-points.n4 .c b{width:auto;font-size:calc(2.1cqw*var(--fit))}
+.sl.k-points.n4 .c span{font-size:calc(1.6cqw*var(--fit))}
 `;
 
 const esc = s => String(s ?? '').replace(/[\0-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -67,7 +73,8 @@ const link = f => typeof f === 'string' ? esc(f) : /^https?:\/\//i.test(f?.u) ? 
 export const THEMES = { paper: '종이', dark: '어두운', contrast: '고대비' };
 export function slideHTML(s, theme) {
   const kind = SLIDE_KINDS[s.kind] === undefined ? 'statement' : s.kind, it = (s.items || []).slice(0, SLIDE_KINDS[kind]), two = n => String(n).padStart(2, '0');
-  const col = (x, i) => kind === 'stat' ? `<div class="c"><span>${esc(x.k)}</span>${num(String(x.v), it.length)}</div>`
+  const pct = it.length > 1 && it.every(x => /^\d+(\.\d+)?%$/.test(String(x.v).trim()) && parseFloat(x.v) <= 100);  // 모두 100 이하 %면 막대
+  const col = (x, i) => kind === 'stat' ? `<div class="c"><span>${esc(x.k)}</span>${num(String(x.v), it.length)}${pct ? `<s style="--p:${parseFloat(x.v)}%"></s>` : ''}</div>`
     : kind === 'points' ? `<div class="c"><u>${two(i + 1)}</u><b>${esc(x.k)}</b><span>${esc(x.v)}</span></div>`
     : kind === 'flow' ? `<div class="c"><u></u><i>${two(i + 1)}</i><b>${esc(x.k)}</b><span>${esc(x.v)}</span></div>`
     : kind === 'quote' ? `<div class="c${String(x.v).length > 60 ? ' long' : ''}"><b>“${esc(String(x.v).replace(/^[“"'‘]+|[”"'’]+$/g, ''))}”</b><span>${esc(x.k)}</span></div>`
@@ -112,5 +119,6 @@ if (typeof process === 'object' && process.argv[1]?.endsWith('slidedraw.js')) {
   assert.ok(slideHTML({ head: 'a', fit: .76 }).includes('style="--fit:0.76"') && !slideHTML({ head: 'a', fit: '1;x' }).includes('style'), '줄인 비율은 숫자만');
   assert.ok(slideHTML({ head: '손으로 넘기지 29번', key: '넘기지' }).includes('손으로 <em>넘기지</em> 29번'), '강조 낱말이 숫자보다 먼저');
   assert.ok(!slideHTML({ head: 'a' }).includes('class="sk"') && slideHTML({ head: 'a', kicker: 'b' }).includes('class="sk"'), '작은 글이 없으면 칸도 없다');
+  assert.ok(slideHTML({ kind: 'stat', head: 'x', items: [{ k: 'a', v: '62%' }, { k: 'b', v: '30%' }] }).includes('<s style="--p:62%">') && !slideHTML({ kind: 'stat', head: 'x', items: [{ k: 'a', v: '62%' }, { k: 'b', v: '3회' }] }).includes('<s '), '모두 %일 때만 막대');
   console.log('slidedraw ok');
 }

@@ -58,8 +58,8 @@ export const SLIDE_CSS = `
 `;
 
 const esc = s => String(s ?? '').replace(/[\0-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// 제목의 첫 숫자(단위 3글자까지)를 강조색으로
-const hl = t => { const m = /\d[\d.,]*\s*[^\s\d.,]{0,3}/.exec(t); return m ? esc(t.slice(0, m.index)) + `<em>${esc(m[0])}</em>` + esc(t.slice(m.index + m[0].length)) : esc(t); };
+// 제목의 강조 낱말(key), 없으면 첫 숫자(단위 3글자까지)를 강조색으로
+const hl = (t, key) => { const at = key ? t.indexOf(key) : -1, m = at >= 0 ? { index: at, 0: key } : /\d[\d.,]*\s*[^\s\d.,]{0,3}/.exec(t); return m ? esc(t.slice(0, m.index)) + `<em>${esc(m[0])}</em>` + esc(t.slice(m.index + m[0].length)) : esc(t); };
 // 숫자와 단위를 나눈다(단위는 작게). '3~5회', '10:1'처럼 뒤에 숫자가 또 있으면 통째로. 긴 숫자는 칸에 맞게 줄인다
 const num = (v, n) => { const m = /^([+-]?\d[\d.,]*%?)\s*([^\d~:\-–/][^\d]*)?$/.exec(v), big = m ? m[1] : v, fs = Math.min(n === 1 ? 13 : 8.6, (n === 1 ? 70 : n === 2 ? 52 : 34) / Math.max(1, big.length * .62 + (m?.[2] ? m[2].length * .36 : 0))); return `<b style="font-size:calc(${fs.toFixed(2)}cqw*var(--fit))">${m ? esc(m[1]) + (m[2] ? `<small>${esc(m[2])}</small>` : '') : esc(v)}</b>`; };
 const link = f => typeof f === 'string' ? esc(f) : /^https?:\/\//i.test(f?.u) ? `<a href="${esc(f.u)}" target="_blank" rel="noopener noreferrer">${esc(f.t)}</a>` : esc(f?.t);
@@ -73,7 +73,7 @@ export function slideHTML(s, theme) {
     : kind === 'quote' ? `<div class="c${String(x.v).length > 60 ? ' long' : ''}"><b>“${esc(String(x.v).replace(/^[“"'‘]+|[”"'’]+$/g, ''))}”</b><span>${esc(x.k)}</span></div>`
     : `<div class="c"><b>${esc(x.k)}</b><span>${esc(x.v)}</span></div>`;
   const fit = +s.fit > 0 && +s.fit < 1 ? ` style="--fit:${(+s.fit).toFixed(2)}"` : '';
-  return `<div class="sl k-${kind} n${it.length}${THEMES[theme] && theme !== 'paper' ? ' t-' + theme : ''}"${fit}><div class="sk"><i></i>${esc(s.kicker)}</div><h2>${hl(String(s.head ?? ''))}</h2>`
+  return `<div class="sl k-${kind} n${it.length}${THEMES[theme] && theme !== 'paper' ? ' t-' + theme : ''}"${fit}>${s.kicker ? `<div class="sk"><i></i>${esc(s.kicker)}</div>` : ''}<h2>${hl(String(s.head ?? ''), s.key)}</h2>`
     + (s.sub ? `<p class="ss">${esc(s.sub)}</p>` : '') + `<div class="sb">${it.map(col).join('')}</div>`
     + `<div class="sf"><span>${esc(s.fl)}${(s.foot || []).map(link).join(' · ')}</span><span>${esc(s.no)}</span></div></div>`;
 }
@@ -110,5 +110,7 @@ if (typeof process === 'object' && process.argv[1]?.endsWith('slidedraw.js')) {
   assert.ok(slideHTML({ head: 'a' }, 'dark').includes(' t-dark') && !slideHTML({ head: 'a' }, 'paper').includes(' t-') && !slideHTML({ head: 'a' }, 'x"').includes(' t-'), '아는 테마만 클래스로');
   assert.ok(!/#[0-9a-f]{3,6}\b/i.test(SLIDE_CSS.split('\n').filter(l => !l.startsWith('.sl{--') && !l.startsWith('.sl.t-')).join('\n')), '색은 변수로만');
   assert.ok(slideHTML({ head: 'a', fit: .76 }).includes('style="--fit:0.76"') && !slideHTML({ head: 'a', fit: '1;x' }).includes('style'), '줄인 비율은 숫자만');
+  assert.ok(slideHTML({ head: '손으로 넘기지 29번', key: '넘기지' }).includes('손으로 <em>넘기지</em> 29번'), '강조 낱말이 숫자보다 먼저');
+  assert.ok(!slideHTML({ head: 'a' }).includes('class="sk"') && slideHTML({ head: 'a', kicker: 'b' }).includes('class="sk"'), '작은 글이 없으면 칸도 없다');
   console.log('slidedraw ok');
 }

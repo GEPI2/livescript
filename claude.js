@@ -286,10 +286,10 @@ export const DECK_SCHEMA = {
         properties: {
           n: { type: 'integer' },
           kind: { type: 'string', enum: Object.keys(SLIDE_KINDS) },
-          head: { type: 'string' }, sub: { type: 'string' },
+          head: { type: 'string' }, key: { type: 'string' }, sub: { type: 'string' },
           items: { type: 'array', items: { type: 'object', properties: { k: { type: 'string' }, v: { type: 'string' } }, required: ['k', 'v'], additionalProperties: false } },
         },
-        required: ['n', 'kind', 'head', 'sub', 'items'], additionalProperties: false,
+        required: ['n', 'kind', 'head', 'key', 'sub', 'items'], additionalProperties: false,
       },
     },
   },
@@ -309,6 +309,7 @@ export function deckPrompt({ topic, audience, refs, secs }) {
 
 규칙
 - head는 결론을 담은 한 문장으로, 28자 안에 쓴다. 숫자가 있으면 넣는다.
+- key는 head에서 강조할 낱말 하나를 head 글자 그대로 옮긴다(10자 안). 없으면 빈 글.
 - 숫자는 그 슬라이드 대본이나 참고 자료에 있는 것만 쓴다. 숫자를 지어내거나 계산해서 새로 만들지 않는다.
 - 내용에 맞는 모양을 고른다. 숫자가 없으면 stat을 쓰지 않는다. 같은 모양이 너무 이어지지 않게 한다.
 - 말투는 짧은 명사형이나 해요체로 쓴다.`;
@@ -325,9 +326,11 @@ export function cleanDeck(obj, secs, { topic = '', audience = '', refs = '' } = 
     const s = got.find(x => x?.n === i + 1) ?? (got.some(x => Number.isInteger(x?.n)) ? {} : got[i]) ?? {}, max = SLIDE_KINDS[s.kind];
     const items = max === undefined ? [] : (Array.isArray(s.items) ? s.items : []).map(x => ({ k: cut(x?.k, 24), v: cut(x?.v, 80) })).filter(x => x.k && x.v).slice(0, max);
     let c = { kind: max === undefined ? 'statement' : s.kind, head: cut(s.head, 40) || sec.title, sub: cut(s.sub, 80), items }, fb = false;
+    const key = cut(s.key, 10); if (key && c.head.includes(key)) c.key = key;  // head에 없는 강조 낱말은 버린다
     if (items.length < ({ stat: 1, quote: 1, compare: 2, flow: 2, points: 2 }[c.kind] || 0) || !grounded(c, sec.text + ' ' + refs)) { c = { kind: i ? 'statement' : 'cover', head: sec.title, sub: '', items: [] }; fb = !!s.kind; }
     if (c.kind === 'quote') c.items = c.items.map(x => ({ ...x, k: quoteBy(x.v, [['대본', sec.text], ['참고 자료', refs]]) }));
-    return { ...c, kicker: i ? sec.title : audience, foot: [topic], no: `${i + 1} / ${N}`, fb };
+    const sq = t => String(t).replace(/[\s\p{P}]/gu, ''), kicker = i ? sec.title : audience;
+    return { ...c, kicker: sq(kicker) && sq(c.head).includes(sq(kicker)) ? '' : kicker, foot: [topic], no: `${i + 1} / ${N}`, fb };  // 제목과 같은 말이면 위 작은 글은 뺀다
   });
 }
 export const parseDeck = (text, secs, info) => parseJson(text, o => { if (!Array.isArray(o?.slides)) throw new Error('슬라이드를 찾지 못했어요.'); return cleanDeck(o, secs, info); }, '슬라이드');
@@ -1120,6 +1123,9 @@ if (import.meta.main ?? (typeof process === 'object' && process.argv[1]?.endsWit
     assert.deepEqual(d.map(x => [x.kind, x.head, x.fb]), [['cover', '말랑', false], ['stat', '판정은 29ms', false], ['statement', '비교', true], ['statement', '끝', false]]);
     assert.deepEqual(d[1].items, [{ k: '판정', v: '29ms' }], '빈 칸은 뺀다');
     assert.deepEqual([d[0].kicker, d[1].kicker, d[1].foot, d[3].no], ['학생', '속도', ['말랑 소개'], '4 / 4']);
+    assert.deepEqual([d[2].kicker, d[3].kicker], ['', ''], '제목과 같은 작은 글은 뺀다');
+    const k = cleanDeck({ slides: [{ n: 1, kind: 'statement', head: '손으로 넘기지 않아요', key: '손으로', sub: '', items: [] }, { n: 2, kind: 'statement', head: '목소리로', key: '지어낸 말', sub: '', items: [] }] }, secs.slice(0, 2));
+    assert.deepEqual([k[0].key, k[1].key], ['손으로', undefined], 'head에 있는 강조 낱말만');
     assert.throws(() => parseDeck('{"x":1}', secs, {}), /슬라이드를 찾지/);
     assert.ok(deckPrompt({ topic: 't', secs }).user.includes('[슬라이드 2] 속도\n판정은 29ms 걸려요.'));
     assert.deepEqual(parseTidy('```json\n{"sections":[{"at":0,"title":"인사"}]}\n```'), [{ at: 0, title: '인사' }]);

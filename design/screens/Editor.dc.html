@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대본 편집</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4B3FD6}a:hover{color:#3A2FB8}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; box-sizing: border-box; background: #F5F6F8; color: #15171C; font-family: 'IBM Plex Sans KR', sans-serif; font-size: 15px; line-height: 1.55">
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E5EA">
+<div style="max-width: 1280px; margin: 0 auto; padding: 10px 24px; min-height: 64px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px">
+<div style="display: flex; align-items: center; gap: 12px; min-width: 0">
+<a href="Main.dc.html" aria-label="홈으로" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; color: #4A4F5A"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"></path></svg></a>
+<div style="min-width: 0">
+<div style="font-size: 17px; font-weight: 600">시드 투자 IR 피칭</div>
+<div style="font-size: 13px; color: #4A4F5A">목표 5:00 · <span style="color: #B23A0B; font-weight: 600">예상 5:31 (+0:31)</span></div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #D5D8DF; background: #FFFFFF; font: inherit; font-weight: 600; color: #15171C; cursor: pointer"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z"></path><path d="M11 5.5a3.5 3.5 0 0 1 0 5" stroke-linecap="round"></path></svg>들어보기</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #D5D8DF; background: #FFFFFF; font: inherit; font-weight: 600; color: #15171C; cursor: pointer"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 5v3l2 1.5"></path></svg>버전 기록</button>
+<a href="Present.dc.html" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: #4B3FD6; color: #FFFFFF; font-weight: 600; text-decoration: none"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"></rect><path d="M3 8a5 5 0 0 0 10 0M8 13v2"></path></svg>연습 시작</a>
+</div>
+</div>
+</header>
+
+<div style="max-width: 1280px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<nav aria-label="슬라이드" style="flex: 0 1 150px; min-width: 120px; display: flex; flex-direction: column; gap: 10px">
+<a href="#s1" style="display: block; padding: 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #E3E5EA; color: #4A4F5A; text-decoration: none; font-size: 12px"><span style="display: block; aspect-ratio: 16/9; border-radius: 6px; background: #E3E5EA"></span><span style="display: block; margin-top: 4px">1 표지</span></a>
+<a href="#s2" aria-current="true" style="display: block; padding: 6px; border-radius: 10px; background: #FFFFFF; border: 2px solid #4B3FD6; color: #3A2FB8; text-decoration: none; font-size: 12px; font-weight: 600"><span style="display: block; aspect-ratio: 16/9; border-radius: 6px; background: #ECEAFD"></span><span style="display: block; margin-top: 4px">2 문제</span></a>
+<a href="#s3" style="display: block; padding: 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #E3E5EA; color: #4A4F5A; text-decoration: none; font-size: 12px"><span style="display: block; aspect-ratio: 16/9; border-radius: 6px; background: #E3E5EA"></span><span style="display: block; margin-top: 4px">3 해결</span></a>
+<a href="#s4" style="display: block; padding: 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #E3E5EA; color: #4A4F5A; text-decoration: none; font-size: 12px"><span style="display: block; aspect-ratio: 16/9; border-radius: 6px; background: #E3E5EA"></span><span style="display: block; margin-top: 4px">4 시장</span></a>
+</nav>
+
+<main style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<article id="s1" style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 16px; padding: 20px 22px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #4A4F5A"><span style="font-weight: 600">1 · 표지</span><span>예상 0:18</span></div>
+<p style="margin: 10px 0 0; font-size: 17px; line-height: 1.75">안녕하세요, 발표 프롬프터 말랑을 만들고 있는 김지민입니다. 오늘은 발표하는 사람이 대본에서 눈을 떼지 않아도 되는 방법을 말씀드리겠습니다.</p>
+</article>
+
+<article id="s2" style="background: #FFFFFF; border: 2px solid #4B3FD6; border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #4A4F5A"><span style="font-weight: 600; color: #3A2FB8">2 · 문제</span><span>예상 0:41</span></div>
+<p style="margin: 0; font-size: 17px; line-height: 1.75">발표자는 슬라이드를 넘기고, 시간을 보고, 대본을 찾는 일을 동시에 합니다. 그래서 <span style="text-decoration: underline dotted #B23A0B; text-decoration-thickness: 2px; text-underline-offset: 4px">활용하고</span> 있는 프롬프터도 손으로 스크롤해야 하죠. <mark style="background: #ECEAFD; color: #15171C; padding: 1px 2px; border-radius: 4px">저희가 인터뷰한 발표자 열 명 중 일곱 명이 같은 어려움을 말했습니다.</mark></p>
+
+<div role="dialog" aria-label="대체 단어 추천" style="align-self: flex-start; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E3E5EA; box-shadow: 0 8px 24px rgba(21,23,28,.10); max-width: 340px">
+<div style="font-size: 13px; color: #4A4F5A">'활용하고' — 연습 때 두 번 막혔어요</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9CCF5; background: #ECEAFD; font: inherit; font-weight: 600; color: #3A2FB8; cursor: pointer">쓰고</button>
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9CCF5; background: #ECEAFD; font: inherit; font-weight: 600; color: #3A2FB8; cursor: pointer">사용하고</button>
+<button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; font: inherit; color: #4A4F5A; cursor: pointer">추천 안 함</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid #E3E5EA">
+<button type="button" aria-pressed="true" style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 0; background: #ECEAFD; font: inherit; font-size: 14px; font-weight: 600; color: #3A2FB8; cursor: pointer"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M5 1h4l-.5 4L11 7.5H7.6L7 13l-.6-5.5H3L5.5 5z"></path></svg>꼭 말할 문장 1개</button>
+<span style="flex: 1"></span>
+<span style="font-size: 13px; color: #4A4F5A">이 문단 다시 만들기</span>
+<button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D5D8DF; background: #FFFFFF; font: inherit; font-size: 14px; color: #15171C; cursor: pointer">더 짧게</button>
+<button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D5D8DF; background: #FFFFFF; font: inherit; font-size: 14px; color: #15171C; cursor: pointer">더 쉽게</button>
+</div>
+</article>
+
+<article id="s3" style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 16px; padding: 20px 22px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #4A4F5A"><span style="font-weight: 600">3 · 해결</span><span>예상 0:52</span></div>
+<p style="margin: 10px 0 0; font-size: 17px; line-height: 1.75">말랑은 소리 내어 읽기만 하면 대본이 알아서 따라옵니다. 시간이 모자라면 남은 대본을 줄여 주고, 연습할수록 대본이 내 말투에 맞춰집니다.</p>
+</article>
+</main>
+
+<aside aria-label="발표 준비" style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 16px; padding: 18px">
+<h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 600">시간이 모자랄 때</h2>
+<p style="margin: 0 0 12px; font-size: 13px; color: #4A4F5A">문단마다 짧은 버전을 미리 만들어 둬요</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; border-radius: 12px; background: #F1F2F5; gap: 4px">
+<button type="button" aria-pressed="true" style="min-height: 40px; border-radius: 9px; border: 0; background: #FFFFFF; box-shadow: 0 1px 2px rgba(21,23,28,.12); font: inherit; font-size: 13px; font-weight: 600; color: #15171C; cursor: pointer">원본</button>
+<button type="button" style="min-height: 40px; border-radius: 9px; border: 0; background: transparent; font: inherit; font-size: 13px; color: #4A4F5A; cursor: pointer">조금 짧게</button>
+<button type="button" style="min-height: 40px; border-radius: 9px; border: 0; background: transparent; font: inherit; font-size: 13px; color: #4A4F5A; cursor: pointer">핵심만</button>
+</div>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; min-height: 44px">
+<span style="font-weight: 500">발표 중 자동 줄이기</span>
+<input type="checkbox" checked="" style="width: 22px; height: 22px; accent-color: #4B3FD6">
+</label>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 16px; padding: 18px">
+<h2 style="margin: 0 0 10px; font-size: 15px; font-weight: 600">버전 기록</h2>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<li style="display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #E3E5EA"><span><span style="font-weight: 600">v5 · 지금</span><br><span style="font-size: 13px; color: #4A4F5A">연습 4회차 제안 반영</span></span><span style="font-size: 13px; color: #4A4F5A">오늘</span></li>
+<li style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #E3E5EA"><span><span style="font-weight: 600">v4</span><br><span style="font-size: 13px; color: #4A4F5A">2번 문단 짧게 다시 만듦</span></span><button type="button" style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #D5D8DF; background: #FFFFFF; font: inherit; font-size: 13px; color: #15171C; cursor: pointer">되돌리기</button></li>
+<li style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0"><span><span style="font-weight: 600">v1</span><br><span style="font-size: 13px; color: #4A4F5A">자료로 처음 만든 대본</span></span><button type="button" style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #D5D8DF; background: #FFFFFF; font: inherit; font-size: 13px; color: #15171C; cursor: pointer">되돌리기</button></li>
+</ol>
+</section>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

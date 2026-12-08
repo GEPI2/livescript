@@ -1,0 +1,50 @@
+{
+  "v": 3,
+  "assetGroups": {
+    "Logos": {
+      "files": {
+        "malang-lockup.svg": {
+          "blob": "2fa2155f6652170781eec5a346fa0274",
+          "name": "malang-lockup.svg",
+          "size": 466,
+          "type": "image/svg+xml"
+        },
+        "malang-mark.svg": {
+          "blob": "0240bc3d39917711cf8eb0279b8c644d",
+          "name": "malang-mark.svg",
+          "size": 317,
+          "type": "image/svg+xml"
+        }
+      },
+      "name": "Logos",
+      "order": [
+        "malang-mark.svg",
+        "malang-lockup.svg"
+      ],
+      "tile": "l"
+    }
+  },
+  "blobs": {},
+  "createdOnFiles": {
+    "at": "2026-10-17T03:40:00Z",
+    "v": 1
+  },
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "groups": [
+    "Logos"
+  ],
+  "lastChange": {
+    "at": "2026-10-17T03:40:00Z",
+    "by": "Jimin",
+    "note": "말랑 화면 디자인에서 추출한 첫 버전",
+    "via": "Claude"
+  },
+  "layout": "files",
+  "libraries": [],
+  "namespace": "Malang",
+  "sections": {},
+  "title": "말랑"
+}

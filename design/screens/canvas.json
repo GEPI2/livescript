@@ -1,0 +1,90 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Create.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "title": "자료로 대본 만들기",
+      "w": 1280,
+      "x": 1360,
+      "y": 0
+    },
+    "Editor.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "title": "대본 편집",
+      "w": 1280,
+      "x": 2720,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "title": "홈",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "Present.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "title": "발표",
+      "w": 1280,
+      "x": 0,
+      "y": 1220
+    },
+    "QA.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "title": "질문 답변",
+      "w": 1280,
+      "x": 1360,
+      "y": 1220
+    },
+    "Report.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "title": "연습 결과",
+      "w": 1280,
+      "x": 2720,
+      "y": 1220
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-10-16T02:56:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "live": {
+      "kind": "title1",
+      "maxW": 4000,
+      "text": "발표·연습",
+      "w": 240,
+      "x": 0,
+      "y": 920
+    },
+    "prep": {
+      "kind": "title1",
+      "maxW": 4000,
+      "text": "발표 준비",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Create.dc.html",
+    "Editor.dc.html",
+    "Present.dc.html",
+    "QA.dc.html",
+    "Report.dc.html"
+  ],
+  "pages": [],
+  "title": "말랑 화면 디자인"
+}

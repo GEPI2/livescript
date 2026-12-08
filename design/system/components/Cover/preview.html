@@ -1,0 +1,44 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: var(--bg); }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; background: var(--bg); font-family: var(--font-sans); }
+  .cover svg { position: absolute; inset: 0; }
+  .accent { fill: var(--accent); }
+  .tint { fill: var(--accent-tint); }
+  .within { fill: var(--chart-within); }
+  .over { fill: var(--chart-over); }
+  .cut { fill: var(--bg); }
+  .r-xl { rx: var(--radius-xl); }
+  .text { position: absolute; left: 40px; bottom: 36px; max-width: 440px; }
+  .name { margin: 0; font-size: 120px; line-height: .95; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+  .tagline { margin: 12px 0 0; font-size: 14px; color: var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+  <svg width="960" height="288" viewBox="0 0 960 288" aria-hidden="true">
+    <!-- blocks: accent 232×224 (radius-xl, bleeds top), accent-tint 160×264 (bleeds right+bottom), chart-within 120×104, chart-over disc r24 (signal, small) -->
+    <!-- arrangement: one tall slab with satellites, staggered right of x=480 -->
+    <!-- pattern: soft, friendly, large radii → discs and pills; the two discs on the slab are the mark's eyes, the pills sit on the tint block in rows -->
+    <!-- steps/radii: space-16/24/40 pitches, radius-xl on blocks, pills rx = half their 16px height, discs radius-pill -->
+    <rect class="accent r-xl" x="584" y="-16" width="232" height="224"/>
+    <circle class="cut" cx="664" cy="104" r="14"/>
+    <circle class="cut" cx="736" cy="104" r="14"/>
+    <rect class="tint r-xl" x="832" y="40" width="160" height="264"/>
+    <rect class="accent" x="856" y="80" width="40" height="16" rx="8"/>
+    <rect class="accent" x="904" y="80" width="40" height="16" rx="8"/>
+    <rect class="accent" x="856" y="120" width="88" height="16" rx="8"/>
+    <rect class="accent" x="856" y="160" width="40" height="16" rx="8"/>
+    <rect class="within" x="904" y="160" width="40" height="16" rx="8"/>
+    <rect class="accent" x="856" y="200" width="64" height="16" rx="8"/>
+    <rect class="within r-xl" x="488" y="160" width="80" height="104"/>
+    <circle class="over" cx="752" cy="248" r="24"/>
+  </svg>
+  <div class="text">
+    <p class="name">말랑</p>
+    <p class="tagline">소리 내어 읽으면 대본이 따라오는 발표 프롬프터</p>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,21 @@
+<!-- @dsCard group="발표 화면" height=420 subtitle="진행 막대 · 타이머 · 읽은 문장 · 지금 줄 · 줄인 문단" -->
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"></head>
+<body style="margin:0">
+<div class="ml-root" data-theme="dark" style="padding:0 0 24px">
+  <div style="display:flex;align-items:baseline;gap:12px;padding:16px 24px">
+    <span class="ml-timer">2:14</span>
+    <span style="color:var(--ink-muted)">/ 5:00</span>
+    <span class="ml-badge ml-badge--over">초과 예상 0:21</span>
+  </div>
+  <div class="ml-progress" role="progressbar" aria-label="발표 진행" aria-valuenow="41" aria-valuemin="0" aria-valuemax="100">
+    <div class="ml-progress__fill" style="width:41%"></div>
+    <div class="ml-progress__target" style="left:45%" title="지금 있어야 할 자리"></div>
+  </div>
+  <div class="ml-prompter" style="padding:32px 32px 0">
+    <p class="ml-prompter__read">손으로 스크롤해야 하죠.</p>
+    <p class="ml-prompter__line"><span class="ml-prompter__read">대본이</span> <span class="ml-prompter__word">알아서</span> 따라옵니다.</p>
+    <p>남은 대본을 줄여 줍니다. <span class="ml-prompter__cut">내 말투에 맞춰집니다.</span></p>
+  </div>
+</div>
+</body></html>

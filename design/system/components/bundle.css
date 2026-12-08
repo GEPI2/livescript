@@ -1,0 +1,91 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap");
+/* 말랑 components — uses tokens.css variables only */
+
+.ml-root { font-family: var(--font-sans); font-size: 15px; line-height: 1.55; color: var(--ink); background: var(--bg); }
+.ml-root a { color: var(--accent-strong); }
+
+/* Button */
+.ml-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); min-height: var(--control-min); padding: 0 var(--space-16); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.ml-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ml-btn svg { width: 16px; height: 16px; flex: none; }
+.ml-btn--primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.ml-btn--ghost { border-color: transparent; background: transparent; color: var(--accent-strong); }
+.ml-btn--lg { min-height: var(--control-lg); border-radius: var(--radius-lg); padding: 0 var(--space-20); font-size: 16px; }
+.ml-btn--icon { width: var(--control-min); padding: 0; }
+.ml-btn--stage { width: var(--control-xl); height: var(--control-xl); padding: 0; border: 0; border-radius: 14px; background: var(--surface); }
+.ml-btn--stage svg { width: 22px; height: 22px; }
+[data-theme="dark"] .ml-btn--primary { background: var(--ink); color: var(--bg); }
+
+/* Chip (선택 칩) */
+.ml-chip { display: inline-flex; align-items: center; min-height: var(--control-min); padding: 0 var(--space-16); border-radius: var(--radius-pill); border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.ml-chip[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-tint); color: var(--accent-strong); font-weight: 600; }
+.ml-chip--square { border-radius: var(--radius-md); }
+.ml-chip--suggest { min-height: 40px; border-color: var(--accent-border); background: var(--accent-tint); color: var(--accent-strong); font-weight: 600; }
+
+/* Segmented control */
+.ml-seg { display: inline-flex; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-muted); }
+.ml-seg button { min-height: 40px; padding: 0 var(--space-16); border: 0; border-radius: 9px; background: transparent; color: var(--ink-muted); font: inherit; cursor: pointer; }
+.ml-seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow-raised); color: var(--ink); font-weight: 600; }
+
+/* Badge */
+.ml-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--surface-muted); color: var(--ink-muted); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.ml-badge--over { background: var(--warning-tint); color: var(--warning); }
+.ml-badge--ok { background: var(--success-tint); color: var(--success); }
+.ml-badge--accent { background: var(--accent-tint); color: var(--accent-strong); }
+.ml-badge__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+
+/* Card */
+.ml-card { display: flex; flex-direction: column; gap: var(--space-14); padding: var(--space-20); border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--surface); color: var(--ink); text-decoration: none; }
+.ml-card--selected { border: 2px solid var(--accent); }
+.ml-card__thumb { height: 120px; border-radius: var(--radius-md); background: var(--accent-tint); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+.ml-card__title { font-size: 17px; font-weight: 600; }
+.ml-card__meta { margin-top: 4px; color: var(--ink-muted); font-size: 14px; }
+.ml-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+
+/* Script block (편집 화면 대본 문단) */
+.ml-script { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-20) 22px; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--surface); }
+.ml-script--active { border: 2px solid var(--accent); }
+.ml-script__head { display: flex; justify-content: space-between; gap: var(--space-12); font-size: 13px; color: var(--ink-muted); }
+.ml-script__text { margin: 0; font-size: 17px; line-height: 1.75; }
+.ml-must { background: var(--accent-tint); color: var(--ink); padding: 1px 2px; border-radius: 4px; }
+.ml-hard-word { text-decoration: underline dotted var(--warning); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.ml-diff-del { text-decoration: line-through; text-decoration-color: var(--warning); color: var(--ink-muted); }
+.ml-diff-add { background: var(--diff-added); padding: 0 4px; border-radius: 3px; }
+.ml-diff-chg { border-bottom: 2px solid var(--accent); }
+
+/* Prompter (발표 화면) */
+.ml-progress { position: relative; height: 6px; background: var(--border); }
+.ml-progress__fill { height: 100%; background: var(--accent); }
+.ml-progress__target { position: absolute; top: -4px; width: 2px; height: 14px; background: var(--ink); }
+.ml-prompter { display: flex; flex-direction: column; gap: 28px; max-width: var(--prompter-max); font-size: 34px; line-height: 1.6; letter-spacing: -0.01em; color: var(--ink); }
+.ml-prompter p { margin: 0; }
+.ml-prompter__read { color: var(--ink-read); }
+.ml-prompter__line { position: relative; padding-left: var(--space-24); }
+.ml-prompter__line::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 5px; border-radius: 3px; background: var(--accent); }
+.ml-prompter__word { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 8px; }
+.ml-prompter__cut { background: var(--accent-tint); border-radius: 6px; padding: 0 4px; }
+.ml-timer { font-size: 28px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+/* Answer card (Q&A) */
+.ml-answer { padding: 26px 28px; border-radius: var(--radius-2xl); background: var(--ink); color: var(--bg); }
+.ml-answer__keys { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: var(--space-16) 0; }
+.ml-answer__key { padding: 6px 14px; border-radius: var(--radius-md); background: var(--bg); color: var(--ink); font-size: 17px; font-weight: 600; }
+.ml-answer__text { margin: 0; font-size: 22px; line-height: 1.65; }
+.ml-candidate { display: flex; align-items: center; gap: var(--space-12); width: 100%; min-height: var(--control-lg); padding: 0 var(--space-16); border-radius: var(--radius-lg); border: 1px solid var(--border-strong); background: var(--surface-muted); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ml-candidate__n { color: var(--ink-muted); font-weight: 600; }
+
+/* Stat card (연습 결과) */
+.ml-stat { padding: 18px; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--surface); }
+.ml-stat__label { font-size: 13px; color: var(--ink-muted); }
+.ml-stat__value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ml-stat__note { font-size: 13px; color: var(--ink-muted); }
+.ml-stat__note--over { color: var(--warning); font-weight: 600; }
+
+/* Time bar (문단별 시간) */
+.ml-timebar { display: grid; grid-template-columns: 70px minmax(0, 1fr) 90px; align-items: center; gap: var(--space-12); font-size: 14px; }
+.ml-timebar__track { position: relative; height: 18px; border-radius: 4px; background: var(--surface-muted); }
+.ml-timebar__fill { height: 100%; border-radius: 4px; background: var(--chart-within); }
+.ml-timebar__fill--over { background: var(--chart-over); }
+.ml-timebar__goal { position: absolute; top: -3px; width: 2px; height: 24px; background: var(--ink); }
+.ml-timebar__num { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ml-timebar__num--over { color: var(--warning); font-weight: 600; }

@@ -1,7 +1,7 @@
 // 말랑 화면. match.js(전역 norm, normMap, anchors, follow, MARK)를 먼저 불러온다.
 import { cleanPack, prepare, rank, confidence, scriptHits, packHash, toB64, fromB64, loadModel, modelCached, embed, embedAll, REV, DIM, CATS, norm as plain } from './qa.js?v=32';
 import { generatePack, research, parsePack, callClaude, scriptPrompt, editPrompt, prepPrompt, parsePrep, PREP_SCHEMA, suggestAlts, summarizeAdlib, coachRun, rubOf, TIDY_SCHEMA, tidyPrompt, parseTidy, DECK_SCHEMA, deckPrompt, parseDeck } from './claude.js?v=32';
-import { SLIDE_CSS, THEMES, slideHTML, slideSvg } from './slidedraw.js?v=32';
+import { SLIDE_CSS, THEMES, slideHTML, slideSvg, fitOf } from './slidedraw.js?v=32';
 import { diff, paras, paraRange, paraSpans, sentSpans, around, addVersion, hashText, cleanScript, readScript, headOf, slideHead, cleanParaSlide, bodySents, splitScript } from './lib.js?v=32';
 import { slidesFrom, outlineLines, topicOf, pdfThumbs } from './slides.js?v=32';
 import { align, swaps, suggest, applyReplace, packSays, readSays, addSays, compareRun, hardWords, wordKey, sentSaid } from './compare.js?v=32';
@@ -2693,7 +2693,8 @@ const evLink = e => { const t = e.t + (e.a ? ` (${e.a})` : ''); if (!e.u) return
 function cardSlide(q) {
   const c = q.card, box = $('cardSlide');
   box.hidden = $('cardSay').hidden = !c;
-  box.innerHTML = c ? slideHTML({ ...c, kicker: `${q.cat ? q.cat + ' · ' : ''}Q. ${q.q}`, head: c.head || q.q, fl: c.ev?.length ? '출처: ' : '근거: 대본과 참고 자료', foot: (c.ev || []).map(e => ({ t: e.t + (e.a ? ` (${e.a})` : ''), u: e.u })) }, theme()) : '';  // slideHTML이 글을 이스케이프한다
+  const sc = c && { ...c, kicker: `${q.cat ? q.cat + ' · ' : ''}Q. ${q.q}`, head: c.head || q.q, fl: c.ev?.length ? '출처: ' : '근거: 대본과 참고 자료', foot: (c.ev || []).map(e => ({ t: e.t + (e.a ? ` (${e.a})` : ''), u: e.u })) };
+  box.innerHTML = c ? slideHTML({ ...sc, fit: fitOf(sc, theme()) }, theme()) : '';  // slideHTML이 글을 이스케이프한다
 }
 // 답 카드의 부가자료: 붙인 그림이 먼저, 없으면 고른 슬라이드(쪽 그림이 있으면 그림, 없으면 제목과 글)
 async function cardMat(q) {
@@ -3779,6 +3780,7 @@ async function run(job) {
 function showDeck(r) {
   aiRes = { tab: 'deck', ...r };
   setPane('deck');
+  for (const s of r.deck) s.fit = fitOf(s, theme());  // 넘치는 장은 글자를 줄인다. 저장할 때 쪽 그림도 이 크기
   $('deckGrid').replaceChildren(...r.deck.map(s => { const d = mk('div', '', 'slw'); d.innerHTML = slideHTML(s, theme()); return d; }));  // slideHTML이 글을 이스케이프한다
   $('aiApply').hidden = false;
   const fb = r.deck.filter(s => s.fb).length;

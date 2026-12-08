@@ -1448,8 +1448,9 @@ t('앱: 서비스 워커가 새 파일과 글꼴을 캐시하고, 오프라인�
   const keys = await p.evaluate(async () => { const out = {}; for (const k of await caches.keys()) out[k] = (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.split('/').pop().split('?')[0]); return out; });
   const vk = Object.keys(keys).find(k => /^livescript-v\d+$/.test(k));  // ?v= 를 올려도 시험이 깨지지 않게 이름을 찾는다
   assert.ok(keys[vk]?.includes('slides.js') && keys[vk].includes('compare.js'), '새 모듈이 미리 받기 목록에 있다');
-  assert.ok(keys['livescript-fonts-1'].includes('plex.css'), '글꼴 CSS');
-  assert.ok(keys['livescript-fonts-1'].some(f => f.endsWith('.woff2')), '쓴 글자의 글꼴 조각');
+  const fk = Object.keys(keys).find(k => /^livescript-fonts-\d+$/.test(k));
+  assert.ok(keys[fk]?.includes('plex.css'), '글꼴 CSS');
+  assert.ok(keys[fk].some(f => f.endsWith('.woff2')), '쓴 글자의 글꼴 조각');
   assert.equal(await p.evaluate(() => document.fonts.check('16px "IBM Plex Sans KR"')), true);
   await p.context().setOffline(true);
   await p.reload(); await p.waitForFunction(() => !document.getElementById('text').readOnly, null, { timeout: 15000 });

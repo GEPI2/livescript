@@ -10,7 +10,7 @@ export const SLIDE_CSS = `
 .sl *{box-sizing:border-box;margin:0}
 .sl .sk{display:flex;align-items:center;gap:.9cqw;font-size:max(9px,1.15cqw);font-weight:600;color:#4a4a4a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sl .sk i{flex:none;width:.9cqw;height:.9cqw;background:#4B3FD6}
-.sl h2{font-size:3.9cqw;font-weight:300;line-height:1.22;letter-spacing:-.03em}
+.sl h2{font-size:3.9cqw;font-weight:300;line-height:1.22;letter-spacing:-.03em;text-wrap:balance;overflow-wrap:anywhere;word-break:keep-all}
 .sl h2 em{font-style:normal;font-weight:400;color:#4B3FD6}
 .sl .ss{font-size:1.6cqw;color:#4a4a4a;line-height:1.5}
 .sl .sb{flex:1;min-height:0;display:flex;align-items:stretch;overflow:hidden}
@@ -21,14 +21,14 @@ export const SLIDE_CSS = `
 .sl.k-cover .sb,.sl.k-statement .sb{display:none}
 .sl.k-cover h2,.sl.k-statement h2{margin-top:auto}
 .sl.k-cover .ss,.sl.k-statement .ss{margin-bottom:auto}
-.sl.k-cover h2{font-size:6.2cqw;font-weight:200;line-height:1.12;letter-spacing:-.04em}
+.sl.k-cover h2{font-size:6.2cqw;font-weight:300;line-height:1.12;letter-spacing:-.04em}
 .sl.k-cover .sk i{width:6cqw;height:.5cqw}
-.sl.k-statement h2{font-size:5cqw;font-weight:200}
+.sl.k-statement h2{font-size:5cqw;font-weight:300}
 .sl .c{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:.8cqw;padding:1.4cqw 1.8cqw 0;border-left:1px solid #d9d9d6}
 .sl .c:first-child{border-left:0;padding-left:0}
 .sl .c span{font-size:max(9px,1.3cqw);font-weight:500;color:#4a4a4a;line-height:1.45}
 .sl.k-stat .c{justify-content:flex-end;padding-bottom:.6cqw}
-.sl.k-stat .c b{order:-1;margin-bottom:auto;white-space:nowrap;font-size:8.6cqw;font-weight:200;line-height:.95;letter-spacing:-.04em;color:#4B3FD6;font-variant-numeric:tabular-nums}
+.sl.k-stat .c b{order:-1;margin-bottom:auto;white-space:nowrap;font-size:8.6cqw;font-weight:300;line-height:.95;letter-spacing:-.04em;color:#4B3FD6;font-variant-numeric:tabular-nums}
 .sl.k-stat .c b small{margin-left:.3em;font-size:.36em;font-weight:400;letter-spacing:0}
 .sl.k-stat.n1 .c{flex-direction:row;align-items:flex-end;justify-content:flex-start;gap:3cqw}
 .sl.k-stat.n1 .c b{order:0;margin:0;font-size:13cqw}

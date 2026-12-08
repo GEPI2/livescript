@@ -1,7 +1,7 @@
 // 말랑 화면. match.js(전역 norm, normMap, anchors, follow, MARK)를 먼저 불러온다.
 import { cleanPack, prepare, rank, confidence, scriptHits, packHash, toB64, fromB64, loadModel, modelCached, embed, embedAll, REV, DIM, CATS, norm as plain } from './qa.js?v=32';
 import { generatePack, research, parsePack, callClaude, scriptPrompt, editPrompt, prepPrompt, parsePrep, PREP_SCHEMA, suggestAlts, summarizeAdlib, coachRun, rubOf, TIDY_SCHEMA, tidyPrompt, parseTidy, DECK_SCHEMA, deckPrompt, parseDeck } from './claude.js?v=32';
-import { SLIDE_CSS, slideHTML, slideSvg } from './slidedraw.js?v=32';
+import { SLIDE_CSS, THEMES, slideHTML, slideSvg } from './slidedraw.js?v=32';
 import { diff, paras, paraRange, paraSpans, sentSpans, around, addVersion, hashText, cleanScript, readScript, headOf, slideHead, cleanParaSlide, bodySents, splitScript } from './lib.js?v=32';
 import { slidesFrom, outlineLines, topicOf, pdfThumbs } from './slides.js?v=32';
 import { align, swaps, suggest, applyReplace, packSays, readSays, addSays, compareRun, hardWords, wordKey, sentSaid } from './compare.js?v=32';
@@ -2633,6 +2633,11 @@ $('qaMatBtn').onclick = () => $('qaFile').click();
 // 웹에서 근거 찾기: 켜 두면 질문을 만들 때마다 AI가 대본 내용으로 웹을 검색한다(검색어에 대본 내용이 들어간다). 고른 것은 이 기기에 남긴다
 $('webOn').checked = store.get('ls.webOn') !== '0';
 $('webOn').onchange = () => store.set('ls.webOn', $('webOn').checked ? '1' : '0');
+// 슬라이드 색(만든 슬라이드와 답 슬라이드 모두). 쪽 그림은 '적용'할 때의 색으로 굳는다
+const theme = () => THEMES[store.get('ls.slideTheme')] ? store.get('ls.slideTheme') : 'paper';
+$('deckTheme').replaceChildren(...Object.entries(THEMES).map(([k, t]) => { const o = mk('option', t); o.value = k; return o; }));
+$('deckTheme').value = theme();
+$('deckTheme').onchange = () => { store.set('ls.slideTheme', $('deckTheme').value); if (aiRes?.tab === 'deck') showDeck(aiRes); };
 $('qaFile').onchange = async e => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -2688,7 +2693,7 @@ const evLink = e => { const t = e.t + (e.a ? ` (${e.a})` : ''); if (!e.u) return
 function cardSlide(q) {
   const c = q.card, box = $('cardSlide');
   box.hidden = $('cardSay').hidden = !c;
-  box.innerHTML = c ? slideHTML({ ...c, kicker: `${q.cat ? q.cat + ' · ' : ''}Q. ${q.q}`, head: c.head || q.q, fl: c.ev?.length ? '출처: ' : '근거: 대본과 참고 자료', foot: (c.ev || []).map(e => ({ t: e.t + (e.a ? ` (${e.a})` : ''), u: e.u })) }) : '';  // slideHTML이 글을 이스케이프한다
+  box.innerHTML = c ? slideHTML({ ...c, kicker: `${q.cat ? q.cat + ' · ' : ''}Q. ${q.q}`, head: c.head || q.q, fl: c.ev?.length ? '출처: ' : '근거: 대본과 참고 자료', foot: (c.ev || []).map(e => ({ t: e.t + (e.a ? ` (${e.a})` : ''), u: e.u })) }, theme()) : '';  // slideHTML이 글을 이스케이프한다
 }
 // 답 카드의 부가자료: 붙인 그림이 먼저, 없으면 고른 슬라이드(쪽 그림이 있으면 그림, 없으면 제목과 글)
 async function cardMat(q) {
@@ -3774,7 +3779,7 @@ async function run(job) {
 function showDeck(r) {
   aiRes = { tab: 'deck', ...r };
   setPane('deck');
-  $('deckGrid').replaceChildren(...r.deck.map(s => { const d = mk('div', '', 'slw'); d.innerHTML = slideHTML(s); return d; }));  // slideHTML이 글을 이스케이프한다
+  $('deckGrid').replaceChildren(...r.deck.map(s => { const d = mk('div', '', 'slw'); d.innerHTML = slideHTML(s, theme()); return d; }));  // slideHTML이 글을 이스케이프한다
   $('aiApply').hidden = false;
   const fb = r.deck.filter(s => s.fb).length;
   aiMsg(`슬라이드 ${r.deck.length}장을 만들었어요. 확인하고 '적용'을 누르면 이 발표의 발표 자료가 돼요.` + (slideRec ? ` 지금 자료(${slideRec.name})는 바뀌어요.` : '') + (fb ? ` 대본에 없는 숫자가 나왔거나 칸이 모자란 ${fb}장은 제목만 넣었어요.` : ''));
@@ -3785,7 +3790,7 @@ async function saveDeck(r) {
   try {
     await mediaDel(`${id}:thumb:`);
     await mediaPut(`${id}:slides`, { kind: 'ai', name, slides });
-    for (const s of slides) await mediaPut(`${id}:thumb:${s.n}`, new Blob([slideSvg(s.card)], { type: 'image/svg+xml' }));
+    for (const s of slides) await mediaPut(`${id}:thumb:${s.n}`, new Blob([slideSvg(s.card, 1280, theme())], { type: 'image/svg+xml' }));
   } catch { return aiMsg('슬라이드를 이 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.'); }
   for (const k of [...murls.keys()]) if (k.startsWith(`${id}:thumb:`)) dropUrl(k);
   if (lib.cur !== id) return;

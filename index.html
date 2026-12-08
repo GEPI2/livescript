@@ -415,6 +415,8 @@
   #cardSlide { margin: var(--space-12) 0 var(--space-16); outline: 1px solid #d9d9d6; }
   #deckGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; max-height: 52vh; overflow: auto; margin: var(--space-8) 0; }
   #deckGrid .slw { outline: 1px solid var(--border); }
+  #deckBox > label { display: flex; align-items: center; gap: var(--space-8); }
+  #deckTheme { width: auto; }
   #flow { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 8px; padding: 0; list-style: none; counter-reset: f; font-size: 13px; }
   #flow li { counter-increment: f; }
   #flow button { min-height: 36px; padding: 4px 10px; border-radius: 999px; font-weight: 500; color: var(--ink-muted); }
@@ -899,7 +901,7 @@
   <div data-pane="tidy"><p class="small">대본을 슬라이드 단위로 나누고 '1. 제목' 줄을 넣어요. 문장은 글자 하나 바꾸지 않아요.</p></div>
   <div data-pane="deck">
     <p class="small">나눈 슬라이드마다 한 장씩 만들어요. 숫자는 대본과 참고 자료에 있는 것만 써요.</p>
-    <div id="deckBox" hidden><div id="deckGrid"></div></div>
+    <div id="deckBox" hidden><label class="small">색 <select id="deckTheme"></select></label><div id="deckGrid"></div></div>
   </div>
   <div data-pane="prep">
     <p class="small">연습·발표에 쓸 것을 미리 만들어요. 발표 중엔 AI 없이 이걸로 따라가요.</p>

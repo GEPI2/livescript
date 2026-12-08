@@ -365,6 +365,9 @@ t('만들기 순서: 슬라이드로 나누기 → 슬라이드 만들기 → �
   assert.deepEqual(await p.locator('#deckGrid .sl').evaluateAll(a => a.map(e => e.className)), ['sl k-cover n0', 'sl k-compare n2', 'sl k-statement n0'], '대본에 없는 숫자(777ms)의 장은 제목만');
   assert.match(await p.textContent('#aiMsg'), /3장을 만들었어요.*1장은 제목만/);
   await p.screenshot({ path: OUT + '/deck-preview.png' });
+  await p.selectOption('#deckTheme', 'dark');
+  assert.equal(await p.locator('#deckGrid .sl.t-dark').count(), 3, '색을 바꾸면 미리보기가 바로 바뀐다');
+  await p.screenshot({ path: OUT + '/deck-dark.png' });
   await p.click('#aiApply');
   await p.waitForFunction(() => /^발표 자료: AI 슬라이드 · 3장/.test(document.getElementById('qaMatT').textContent));
   assert.equal(await p.getAttribute('#flow button.next', 'data-f'), 'qa');
@@ -375,6 +378,7 @@ t('만들기 순서: 슬라이드로 나누기 → 슬라이드 만들기 → �
   assert.equal(await p.locator('#ai[open]').count(), 1, '창은 열린다');
   assert.equal(sent.length, 2, '끝난 단계를 누르면 창만 연다(AI를 다시 부르지 않는다)');
   assert.equal((await mediaKeys(p)).filter(k => /:thumb:\d+$/.test(k)).length, 3, '쪽 그림 3장');
+  assert.ok(await p.evaluate(async () => { const r = await new Promise(ok => { const o = indexedDB.open('livescript-rec'); o.onsuccess = () => ok(o.result); }); const k = (await new Promise(ok => { const q = r.transaction('media').objectStore('media').getAllKeys(); q.onsuccess = () => ok(q.result); })).find(k => /:thumb:1$/.test(k)); const b = await new Promise(ok => { const q = r.transaction('media').objectStore('media').get(k); q.onsuccess = () => ok(q.result); }); return (await b.text()).includes('t-dark'); }), '쪽 그림도 고른 색으로');
   assert.deepEqual(p.errors, []);
 });
 
